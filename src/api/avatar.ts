@@ -1,7 +1,8 @@
 import { ApiError, http } from './index'
-import type { ApiResult, AvatarBrief, AvatarListParams } from '../types'
+import type { ApiResult, AvatarBaseInfoResponse, AvatarBrief, AvatarListParams } from '../types'
 
 const AVATAR_LIST_PATH = '/avatar/list'
+const AVATAR_DETAIL_PATH = '/avatar'
 
 /** 将查询参数转换为接口实际接收的字符串形式（数组以逗号分隔）。 */
 function toQueryParams(params: AvatarListParams): Record<string, string> {
@@ -34,4 +35,24 @@ export async function getAvatarList(params: AvatarListParams = {}): Promise<Avat
   }
 
   return data.data ?? []
+}
+
+/** 获取角色基础信息。依据 GET /avatar/{id}/base-info。 */
+export async function getAvatarBaseInfo(id: number): Promise<AvatarBaseInfoResponse> {
+  const url = `${AVATAR_DETAIL_PATH}/${id}/base-info`
+  const { data } = await http.get<ApiResult<AvatarBaseInfoResponse>>(url)
+
+  if (data.code !== 200) {
+    throw new ApiError(data.msg ?? '获取角色详情失败', {
+      status: data.code,
+      method: 'GET',
+      url,
+    })
+  }
+
+  if (!data.data) {
+    throw new ApiError('角色不存在', { status: data.code, method: 'GET', url })
+  }
+
+  return data.data
 }
