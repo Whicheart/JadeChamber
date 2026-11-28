@@ -63,6 +63,7 @@ const cardItems = computed<ListCardItem[]>(() =>
     mobileImage: getAvatarIcon(avatar.iconName),
     fit: 'cover',
     position: 'center 25%',
+    to: avatar.id ? `/avatars/${avatar.id}` : undefined,
   })),
 )
 </script>
