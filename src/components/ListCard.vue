@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 
 const props = withDefaults(
   defineProps<{
@@ -10,6 +11,7 @@ const props = withDefaults(
     ratio?: number
     fit?: 'cover' | 'contain'
     position?: string
+    to?: string
   }>(),
   {
     ratio: 1 / 2.2,
@@ -35,10 +37,13 @@ const mediaStyle = computed(() => ({
   '--card-ratio': String(props.ratio),
   backgroundImage: props.background ? `url("${props.background}")` : undefined,
 }))
+
+const cardComponent = computed(() => (props.to ? RouterLink : 'article'))
+const cardLinkProps = computed(() => (props.to ? { to: props.to } : {}))
 </script>
 
 <template>
-  <article class="list-card">
+  <component :is="cardComponent" v-bind="cardLinkProps" class="list-card">
     <div class="list-card__media" :style="mediaStyle">
       <img
         v-if="desktopSource"
@@ -66,7 +71,7 @@ const mediaStyle = computed(() => ({
       </span>
     </div>
     <p class="list-card__name">{{ name }}</p>
-  </article>
+  </component>
 </template>
 
 <style lang="scss" scoped>
@@ -74,7 +79,10 @@ const mediaStyle = computed(() => ({
 @use '../styles/mixins' as *;
 
 .list-card {
+  display: block;
   overflow: hidden;
+  color: inherit;
+  text-decoration: none;
   background-color: $color-bg-raised;
   border: 1px solid $color-border;
   border-radius: $radius-md;
