@@ -61,6 +61,12 @@ export interface Constellation {
   iconName?: string
 }
 
+/** 命之座名称，依据 OpenAPI schema `AvatarConstellation`。 */
+export interface AvatarConstellation {
+  befor?: string
+  after?: string
+}
+
 /** 角色基础信息 */
 export interface AvatarBaseInfoResponse {
   id?: number
@@ -68,7 +74,7 @@ export interface AvatarBaseInfoResponse {
   name?: string
   desc?: string
   birth?: Birth
-  constellation?: Constellation
+  constellation?: AvatarConstellation
   country?: string
   affiliation?: string[]
   qualityType?: string
