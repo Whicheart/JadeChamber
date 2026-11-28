@@ -35,4 +35,6 @@ export interface ListCardItem {
   fit?: 'cover' | 'contain'
   /** object-position，默认 center center */
   position?: string
+  /** 提供后整卡作为链接跳转 */
+  to?: string
 }
