@@ -16,6 +16,11 @@ const router = createRouter({
           component: () => import('../views/AvatarListView.vue'),
         },
         {
+          path: 'avatars/:id',
+          name: 'avatar-detail',
+          component: () => import('../views/AvatarDetailView.vue'),
+        },
+        {
           path: 'weapons',
           name: 'weapons',
           component: () => import('../views/WeaponListView.vue'),
