@@ -1,7 +1,7 @@
 import type { FilterButtonConfig } from '../types'
 
 /** 图标对：默认态与激活态 URL */
-export interface IconPair {
+interface IconPair {
   default?: string
   active?: string
 }
