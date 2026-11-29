@@ -3,10 +3,13 @@ import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import { getAvatarBaseInfo, getAvatarSkills } from '../api/avatar'
+import AttributePanel from '../components/AttributePanel.vue'
+import MaterialCalculator from '../components/MaterialCalculator.vue'
 import SkillSection from '../components/SkillSection.vue'
 import type { AvatarBaseInfoResponse, AvatarSkillResponse } from '../types'
 import { weaponOptions } from '../utils/filterIcons'
 import { buildImageUrl } from '../utils/imageUrl'
+import type { MaterialLevel } from '../utils/material'
 
 const route = useRoute()
 
@@ -87,6 +90,31 @@ const infoItems = computed<{ label: string; value: string }[]>(() => {
 
   return items
 })
+
+const materials = computed(() => avatar.value?.materials?.[0])
+
+const breakthroughLevels = computed<MaterialLevel[]>(() =>
+  (materials.value?.levelUpMaterial ?? []).map((item) => ({
+    level: item.unlockMaxLevel ?? 0,
+    moraCost: item.moraCost,
+    costItems: item.costItems,
+  })),
+)
+
+const talentLevels = computed<MaterialLevel[]>(() =>
+  (materials.value?.talentUpMaterial ?? []).map((item) => ({
+    level: item.level ?? 0,
+    moraCost: item.moraCost,
+    costItems: item.costItems,
+  })),
+)
+
+const breakthroughSections = [{ label: '角色等级', min: 1, max: 90, from: 1, to: 90 }]
+const talentSections = [
+  { label: '普通攻击', min: 1, max: 10, from: 1, to: 10 },
+  { label: '元素战技', min: 1, max: 10, from: 1, to: 10 },
+  { label: '元素爆发', min: 1, max: 10, from: 1, to: 10 },
+]
 
 async function load() {
   const id = avatarId.value
@@ -188,32 +216,57 @@ watch(
     </div>
 
     <div v-else-if="avatar" class="avatar-detail__content">
-      <div v-if="activeTab === 'basic'" class="avatar-detail__body">
-        <figure class="avatar-detail__figure">
-          <img
-            v-if="showImage"
-            class="avatar-detail__image"
-            :src="imageUrl"
-            alt=""
-            @error="imageBroken = true"
-          />
-          <div v-else class="avatar-detail__placeholder">{{ avatar.name }}</div>
-        </figure>
+      <template v-if="activeTab === 'basic'">
+        <div class="avatar-detail__body">
+          <figure class="avatar-detail__figure">
+            <img
+              v-if="showImage"
+              class="avatar-detail__image"
+              :src="imageUrl"
+              alt=""
+              @error="imageBroken = true"
+            />
+            <div v-else class="avatar-detail__placeholder">{{ avatar.name }}</div>
+          </figure>
 
-        <div class="avatar-detail__info">
-          <p v-if="avatar.title" class="avatar-detail__title">{{ avatar.title }}</p>
-          <h1 class="avatar-detail__name">{{ avatar.name }}</h1>
+          <div class="avatar-detail__info">
+            <p v-if="avatar.title" class="avatar-detail__title">{{ avatar.title }}</p>
+            <h1 class="avatar-detail__name">{{ avatar.name }}</h1>
 
-          <dl class="avatar-detail__meta">
-            <div v-for="item in infoItems" :key="item.label" class="avatar-detail__item">
-              <dt>{{ item.label }}</dt>
-              <dd>{{ item.value }}</dd>
-            </div>
-          </dl>
+            <dl class="avatar-detail__meta">
+              <div v-for="item in infoItems" :key="item.label" class="avatar-detail__item">
+                <dt>{{ item.label }}</dt>
+                <dd>{{ item.value }}</dd>
+              </div>
+            </dl>
 
-          <p v-if="avatar.desc" class="avatar-detail__desc">{{ avatar.desc }}</p>
+            <p v-if="avatar.desc" class="avatar-detail__desc">{{ avatar.desc }}</p>
+          </div>
         </div>
-      </div>
+
+        <div class="avatar-detail__details">
+          <AttributePanel
+            :hp="avatar.hp"
+            :atk="avatar.atk"
+            :def="avatar.def"
+            :element-mastery="avatar.elementMastery"
+            :ascension-stat-name="avatar.ascensionStatName"
+            :ascension-stat-value="avatar.ascensionStatValue"
+          />
+          <MaterialCalculator
+            v-if="materials"
+            title="突破材料"
+            :sections="breakthroughSections"
+            :levels="breakthroughLevels"
+          />
+          <MaterialCalculator
+            v-if="materials"
+            title="技能材料"
+            :sections="talentSections"
+            :levels="talentLevels"
+          />
+        </div>
+      </template>
 
       <SkillSection
         v-else
@@ -262,6 +315,12 @@ watch(
 }
 
 .avatar-detail__content {
+  display: flex;
+  flex-direction: column;
+  gap: $space-4;
+}
+
+.avatar-detail__details {
   display: flex;
   flex-direction: column;
   gap: $space-4;
