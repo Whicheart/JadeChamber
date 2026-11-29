@@ -2,8 +2,9 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
-import { getAvatarBaseInfo } from '../api/avatar'
-import type { AvatarBaseInfoResponse } from '../types'
+import { getAvatarBaseInfo, getAvatarSkills } from '../api/avatar'
+import SkillSection from '../components/SkillSection.vue'
+import type { AvatarBaseInfoResponse, AvatarSkillResponse } from '../types'
 import { weaponOptions } from '../utils/filterIcons'
 import { buildImageUrl } from '../utils/imageUrl'
 
@@ -13,6 +14,12 @@ const avatar = ref<AvatarBaseInfoResponse | null>(null)
 const loading = ref(false)
 const error = ref<string | null>(null)
 const imageBroken = ref(false)
+
+const skills = ref<AvatarSkillResponse | null>(null)
+const skillsLoading = ref(false)
+const skillsError = ref<string | null>(null)
+const skillsLoaded = ref(false)
+const activeTab = ref<'basic' | 'skills'>('basic')
 
 const avatarId = computed(() => {
   const raw = route.params.id
@@ -103,14 +110,72 @@ async function load() {
   }
 }
 
-watch(avatarId, () => void load(), { immediate: true })
+async function loadSkills() {
+  const id = avatarId.value
+  if (!id) return
+
+  skillsLoading.value = true
+  skillsError.value = null
+
+  try {
+    skills.value = await getAvatarSkills(id)
+    skillsLoaded.value = true
+  } catch (err) {
+    skills.value = null
+    skillsLoaded.value = false
+    skillsError.value = err instanceof Error ? err.message : '加载角色技能失败'
+  } finally {
+    skillsLoading.value = false
+  }
+}
+
+function selectSkills() {
+  activeTab.value = 'skills'
+  if (!skillsLoaded.value && !skillsLoading.value) void loadSkills()
+}
+
+watch(
+  avatarId,
+  () => {
+    skills.value = null
+    skillsError.value = null
+    skillsLoaded.value = false
+    skillsLoading.value = false
+    activeTab.value = 'basic'
+    void load()
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
   <section class="avatar-detail">
-    <header class="avatar-detail__header">
-      <RouterLink to="/avatars" class="avatar-detail__back">← 返回角色列表</RouterLink>
-    </header>
+    <div class="avatar-detail__sticky">
+      <header class="avatar-detail__header">
+        <RouterLink to="/avatars" class="avatar-detail__back">
+          <span class="avatar-detail__back-icon"></span>
+        </RouterLink>
+      </header>
+
+      <nav v-if="avatar" class="avatar-detail__tabs">
+        <button
+          type="button"
+          class="avatar-detail__tab"
+          :class="{ 'is-active': activeTab === 'basic' }"
+          @click="activeTab = 'basic'"
+        >
+          基本信息
+        </button>
+        <button
+          type="button"
+          class="avatar-detail__tab"
+          :class="{ 'is-active': activeTab === 'skills' }"
+          @click="selectSkills"
+        >
+          技能
+        </button>
+      </nav>
+    </div>
 
     <p v-if="loading" class="avatar-detail__state">加载中…</p>
 
@@ -122,31 +187,41 @@ watch(avatarId, () => void load(), { immediate: true })
       </div>
     </div>
 
-    <div v-else-if="avatar" class="avatar-detail__body">
-      <figure class="avatar-detail__figure">
-        <img
-          v-if="showImage"
-          class="avatar-detail__image"
-          :src="imageUrl"
-          alt=""
-          @error="imageBroken = true"
-        />
-        <div v-else class="avatar-detail__placeholder">{{ avatar.name }}</div>
-      </figure>
+    <div v-else-if="avatar" class="avatar-detail__content">
+      <div v-if="activeTab === 'basic'" class="avatar-detail__body">
+        <figure class="avatar-detail__figure">
+          <img
+            v-if="showImage"
+            class="avatar-detail__image"
+            :src="imageUrl"
+            alt=""
+            @error="imageBroken = true"
+          />
+          <div v-else class="avatar-detail__placeholder">{{ avatar.name }}</div>
+        </figure>
 
-      <div class="avatar-detail__info">
-        <p v-if="avatar.title" class="avatar-detail__title">{{ avatar.title }}</p>
-        <h1 class="avatar-detail__name">{{ avatar.name }}</h1>
+        <div class="avatar-detail__info">
+          <p v-if="avatar.title" class="avatar-detail__title">{{ avatar.title }}</p>
+          <h1 class="avatar-detail__name">{{ avatar.name }}</h1>
 
-        <dl class="avatar-detail__meta">
-          <div v-for="item in infoItems" :key="item.label" class="avatar-detail__item">
-            <dt>{{ item.label }}</dt>
-            <dd>{{ item.value }}</dd>
-          </div>
-        </dl>
+          <dl class="avatar-detail__meta">
+            <div v-for="item in infoItems" :key="item.label" class="avatar-detail__item">
+              <dt>{{ item.label }}</dt>
+              <dd>{{ item.value }}</dd>
+            </div>
+          </dl>
 
-        <p v-if="avatar.desc" class="avatar-detail__desc">{{ avatar.desc }}</p>
+          <p v-if="avatar.desc" class="avatar-detail__desc">{{ avatar.desc }}</p>
+        </div>
       </div>
+
+      <SkillSection
+        v-else
+        :skills="skills"
+        :loading="skillsLoading"
+        :error="skillsError"
+        @retry="loadSkills"
+      />
     </div>
   </section>
 </template>
@@ -161,6 +236,58 @@ watch(avatarId, () => void load(), { immediate: true })
   gap: $space-4;
   max-width: 100%;
   margin: 0 auto;
+  padding-top: 112px;
+}
+
+.avatar-detail__sticky {
+  position: fixed;
+  top: 56px;
+  left: 0;
+  right: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: $space-2;
+  padding: $space-3 $space-4 0;
+  background-color: $color-bg-base;
+  border-bottom: 1px solid $color-border;
+}
+
+@include media-up('lg') {
+  .avatar-detail__sticky {
+    top: 0px;
+    left: 240px;
+    padding: $space-3 $space-6 0;
+  }
+}
+
+.avatar-detail__content {
+  display: flex;
+  flex-direction: column;
+  gap: $space-4;
+}
+
+.avatar-detail__tabs {
+  display: flex;
+  gap: $space-2;
+}
+
+.avatar-detail__tab {
+  padding: $space-2 $space-4;
+  color: $color-text-secondary;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+
+  &:hover {
+    color: $color-text-primary;
+  }
+
+  &.is-active {
+    color: $color-accent;
+    border-bottom-color: $color-accent;
+  }
 }
 
 .avatar-detail__header {
@@ -169,11 +296,30 @@ watch(avatarId, () => void load(), { immediate: true })
 }
 
 .avatar-detail__back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
   color: $color-text-secondary;
+  background-color: $color-bg-raised;
+  border: 1px solid $color-border;
+  border-radius: $radius-full;
+  transition:
+    color $transition-base,
+    border-color $transition-base;
 
   &:hover {
     color: $color-accent;
+    border-color: $color-accent;
   }
+}
+
+.avatar-detail__back-icon {
+  width: 20px;
+  height: 20px;
+  background-color: currentColor;
+  mask: url('../assets/icon/UI_BtnIcon_Back.svg') center / contain no-repeat;
 }
 
 .avatar-detail__state {
