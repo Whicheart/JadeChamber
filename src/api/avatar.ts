@@ -1,5 +1,11 @@
-import { ApiError, http } from './index'
-import type { ApiResult, AvatarBaseInfoResponse, AvatarBrief, AvatarListParams } from '../types'
+import { ApiError, fetchList, http } from './index'
+import type {
+  ApiResult,
+  AvatarBaseInfoResponse,
+  AvatarBrief,
+  AvatarListParams,
+  AvatarSkillResponse,
+} from '../types'
 
 const AVATAR_LIST_PATH = '/avatar/list'
 const AVATAR_DETAIL_PATH = '/avatar'
@@ -22,19 +28,7 @@ function toQueryParams(params: AvatarListParams): Record<string, string> {
  * 为组内 OR、组间 AND；接口不分页，一次返回全部。
  */
 export async function getAvatarList(params: AvatarListParams = {}): Promise<AvatarBrief[]> {
-  const { data } = await http.get<ApiResult<AvatarBrief[]>>(AVATAR_LIST_PATH, {
-    params: toQueryParams(params),
-  })
-
-  if (data.code !== 200) {
-    throw new ApiError(data.msg ?? '获取角色列表失败', {
-      status: data.code,
-      method: 'GET',
-      url: AVATAR_LIST_PATH,
-    })
-  }
-
-  return data.data ?? []
+  return fetchList<AvatarBrief>(AVATAR_LIST_PATH, toQueryParams(params), '获取角色列表失败')
 }
 
 /** 获取角色基础信息。依据 GET /avatar/{id}/base-info。 */
@@ -52,6 +46,26 @@ export async function getAvatarBaseInfo(id: number): Promise<AvatarBaseInfoRespo
 
   if (!data.data) {
     throw new ApiError('角色不存在', { status: data.code, method: 'GET', url })
+  }
+
+  return data.data
+}
+
+/** 获取角色技能。依据 GET /avatar/{id}/skills。 */
+export async function getAvatarSkills(id: number): Promise<AvatarSkillResponse> {
+  const url = `${AVATAR_DETAIL_PATH}/${id}/skills`
+  const { data } = await http.get<ApiResult<AvatarSkillResponse>>(url)
+
+  if (data.code !== 200) {
+    throw new ApiError(data.msg ?? '获取角色技能失败', {
+      status: data.code,
+      method: 'GET',
+      url,
+    })
+  }
+
+  if (!data.data) {
+    throw new ApiError('角色技能不存在', { status: data.code, method: 'GET', url })
   }
 
   return data.data

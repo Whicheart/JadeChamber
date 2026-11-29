@@ -1,5 +1,5 @@
-import { ApiError, http } from './index'
-import type { ApiResult, RelicSetBrief, ReliquaryListParams } from '../types'
+import { fetchList } from './index'
+import type { RelicSetBrief, ReliquaryListParams } from '../types'
 
 const RELIQUARY_LIST_PATH = '/reliquary/list'
 
@@ -19,17 +19,5 @@ function toQueryParams(params: ReliquaryListParams): Record<string, string> {
  * 接口不分页，一次返回全部。
  */
 export async function getReliquaryList(params: ReliquaryListParams = {}): Promise<RelicSetBrief[]> {
-  const { data } = await http.get<ApiResult<RelicSetBrief[]>>(RELIQUARY_LIST_PATH, {
-    params: toQueryParams(params),
-  })
-
-  if (data.code !== 200) {
-    throw new ApiError(data.msg ?? '获取圣遗物列表失败', {
-      status: data.code,
-      method: 'GET',
-      url: RELIQUARY_LIST_PATH,
-    })
-  }
-
-  return data.data ?? []
+  return fetchList<RelicSetBrief>(RELIQUARY_LIST_PATH, toQueryParams(params), '获取圣遗物列表失败')
 }

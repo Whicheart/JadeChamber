@@ -1,5 +1,5 @@
-import { ApiError, http } from './index'
-import type { ApiResult, MonsterBrief, MonsterListParams } from '../types'
+import { fetchList } from './index'
+import type { MonsterBrief, MonsterListParams } from '../types'
 
 const MONSTER_LIST_PATH = '/monster/list'
 
@@ -19,17 +19,5 @@ function toQueryParams(params: MonsterListParams): Record<string, string> {
  * 接口不分页，一次返回全部。
  */
 export async function getMonsterList(params: MonsterListParams = {}): Promise<MonsterBrief[]> {
-  const { data } = await http.get<ApiResult<MonsterBrief[]>>(MONSTER_LIST_PATH, {
-    params: toQueryParams(params),
-  })
-
-  if (data.code !== 200) {
-    throw new ApiError(data.msg ?? '获取怪物列表失败', {
-      status: data.code,
-      method: 'GET',
-      url: MONSTER_LIST_PATH,
-    })
-  }
-
-  return data.data ?? []
+  return fetchList<MonsterBrief>(MONSTER_LIST_PATH, toQueryParams(params), '获取怪物列表失败')
 }

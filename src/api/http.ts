@@ -1,5 +1,7 @@
 import axios from 'axios'
 
+import type { ApiResult } from '../types'
+
 const REQUEST_TIMEOUT_MS = 15_000
 
 /**
@@ -52,3 +54,22 @@ http.interceptors.response.use(
     return Promise.reject(new ApiError(message, { status, method, url, originalError: error }))
   },
 )
+
+/** 请求列表接口：统一校验业务码，返回 data 数组（缺失时为空数组）。 */
+export async function fetchList<T>(
+  path: string,
+  query: Record<string, string>,
+  errorMessage: string,
+): Promise<T[]> {
+  const { data } = await http.get<ApiResult<T[]>>(path, { params: query })
+
+  if (data.code !== 200) {
+    throw new ApiError(data.msg ?? errorMessage, {
+      status: data.code,
+      method: 'GET',
+      url: path,
+    })
+  }
+
+  return data.data ?? []
+}
