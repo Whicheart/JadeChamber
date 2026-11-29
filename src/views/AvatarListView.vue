@@ -99,17 +99,4 @@ const cardItems = computed<ListCardItem[]>(() =>
   flex: 1;
   min-width: 0;
 }
-
-.filter-panel-enter-active,
-.filter-panel-leave-active {
-  transition:
-    opacity $transition-base,
-    transform $transition-base;
-}
-
-.filter-panel-enter-from,
-.filter-panel-leave-to {
-  opacity: 0;
-  transform: translateY(-6px);
-}
 </style>
