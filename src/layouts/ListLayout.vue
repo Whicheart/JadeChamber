@@ -22,17 +22,19 @@ const emit = defineEmits<{
 
 <template>
   <section class="list-layout">
-    <header class="list-layout__header">
-      <h1 class="list-layout__title">{{ title }}</h1>
-    </header>
+    <div class="list-layout__fixed">
+      <header class="list-layout__header">
+        <h1 class="list-layout__title">{{ title }}</h1>
+      </header>
 
-    <div class="list-layout__toolbar-wrap">
-      <div class="list-layout__toolbar">
-        <slot name="toolbar" />
-      </div>
+      <div class="list-layout__toolbar-wrap">
+        <div class="list-layout__toolbar">
+          <slot name="toolbar" />
+        </div>
 
-      <div class="list-layout__filters">
-        <slot name="filters" />
+        <div class="list-layout__filters">
+          <slot name="filters" />
+        </div>
       </div>
     </div>
 
@@ -69,6 +71,33 @@ const emit = defineEmits<{
   display: flex;
   flex-direction: column;
   gap: $space-3;
+  padding-top: 120px;
+}
+
+.list-layout__fixed {
+  position: fixed;
+  top: 56px;
+  left: 0;
+  right: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  gap: $space-3;
+  padding: $space-3 $space-4 $space-2;
+  background-color: $color-bg-base;
+  border-bottom: 1px solid $color-border;
+}
+
+@include media-up('lg') {
+  .list-layout {
+    padding-top: 124px;
+  }
+
+  .list-layout__fixed {
+    top: 0;
+    left: 240px;
+    padding: $space-4 $space-6 $space-2;
+  }
 }
 
 .list-layout__header {
