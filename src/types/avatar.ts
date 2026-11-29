@@ -1,4 +1,4 @@
-import type { Material } from './common'
+import type { CostItem } from './common'
 
 /** 角色简要信息 */
 export interface AvatarBrief {
@@ -67,6 +67,27 @@ export interface AvatarConstellation {
   after?: string
 }
 
+/** 突破材料，依据 OpenAPI schema `LevelUpMaterial`。 */
+export interface LevelUpMaterial {
+  promoteLevel?: number
+  unlockMaxLevel?: number
+  moraCost?: number
+  costItems?: CostItem[]
+}
+
+/** 天赋材料，依据 OpenAPI schema `TalentUpMaterial`。 */
+export interface TalentUpMaterial {
+  level?: number
+  moraCost?: number
+  costItems?: CostItem[]
+}
+
+/** 角色养成材料，依据 OpenAPI schema `AvatarMaterial`。 */
+export interface AvatarMaterial {
+  levelUpMaterial?: LevelUpMaterial[]
+  talentUpMaterial?: TalentUpMaterial[]
+}
+
 /** 角色基础信息 */
 export interface AvatarBaseInfoResponse {
   id?: number
@@ -89,7 +110,7 @@ export interface AvatarBaseInfoResponse {
   elementMastery?: number
   ascensionStatName?: string
   ascensionStatValue?: number[]
-  materials?: Material[]
+  materials?: AvatarMaterial[]
   gachaImageName?: string
   releaseTime?: string
   cv?: Cv
