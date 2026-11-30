@@ -2,11 +2,27 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
-import { getAvatarBaseInfo, getAvatarSkills } from '../api/avatar'
+import {
+  getAvatarBaseInfo,
+  getAvatarConstellations,
+  getAvatarSkills,
+  getAvatarStories,
+  getAvatarVoices,
+} from '../api/avatar'
 import AttributePanel from '../components/AttributePanel.vue'
+import ConstellationSection from '../components/ConstellationSection.vue'
 import MaterialCalculator from '../components/MaterialCalculator.vue'
 import SkillSection from '../components/SkillSection.vue'
-import type { AvatarBaseInfoResponse, AvatarSkillResponse } from '../types'
+import StorySection from '../components/StorySection.vue'
+import VoiceSection from '../components/VoiceSection.vue'
+import type {
+  AvatarBaseInfoResponse,
+  AvatarSkillResponse,
+  Battle,
+  Constellation,
+  Daily,
+  Story,
+} from '../types'
 import { weaponOptions } from '../utils/filterIcons'
 import { buildImageUrl } from '../utils/imageUrl'
 import type { MaterialLevel } from '../utils/material'
@@ -22,7 +38,23 @@ const skills = ref<AvatarSkillResponse | null>(null)
 const skillsLoading = ref(false)
 const skillsError = ref<string | null>(null)
 const skillsLoaded = ref(false)
-const activeTab = ref<'basic' | 'skills'>('basic')
+
+const constellations = ref<Constellation[]>([])
+const constellationsLoading = ref(false)
+const constellationsError = ref<string | null>(null)
+const constellationsLoaded = ref(false)
+
+const stories = ref<Story[]>([])
+const storiesLoading = ref(false)
+const storiesError = ref<string | null>(null)
+const storiesLoaded = ref(false)
+
+const voices = ref<{ dailies: Daily[]; battles: Battle[] } | null>(null)
+const voicesLoading = ref(false)
+const voicesError = ref<string | null>(null)
+const voicesLoaded = ref(false)
+
+const activeTab = ref<'basic' | 'skills' | 'constellations' | 'stories' | 'voices'>('basic')
 
 const avatarId = computed(() => {
   const raw = route.params.id
@@ -164,6 +196,110 @@ function selectSkills() {
   if (!skillsLoaded.value && !skillsLoading.value) void loadSkills()
 }
 
+async function loadConstellations() {
+  const id = avatarId.value
+  if (!id) return
+
+  constellationsLoading.value = true
+  constellationsError.value = null
+
+  try {
+    constellations.value = await getAvatarConstellations(id)
+    constellationsLoaded.value = true
+  } catch (err) {
+    constellations.value = []
+    constellationsLoaded.value = false
+    constellationsError.value = err instanceof Error ? err.message : '加载角色命之座失败'
+  } finally {
+    constellationsLoading.value = false
+  }
+}
+
+function selectConstellations() {
+  activeTab.value = 'constellations'
+  if (!constellationsLoaded.value && !constellationsLoading.value) void loadConstellations()
+}
+
+async function loadStories() {
+  const id = avatarId.value
+  if (!id) return
+
+  storiesLoading.value = true
+  storiesError.value = null
+
+  try {
+    stories.value = await getAvatarStories(id)
+    storiesLoaded.value = true
+  } catch (err) {
+    stories.value = []
+    storiesLoaded.value = false
+    storiesError.value = err instanceof Error ? err.message : '加载角色故事失败'
+  } finally {
+    storiesLoading.value = false
+  }
+}
+
+function selectStories() {
+  activeTab.value = 'stories'
+  if (!storiesLoaded.value && !storiesLoading.value) void loadStories()
+}
+
+async function loadVoices() {
+  const id = avatarId.value
+  if (!id) return
+
+  voicesLoading.value = true
+  voicesError.value = null
+
+  try {
+    voices.value = await getAvatarVoices(id)
+    voicesLoaded.value = true
+  } catch (err) {
+    voices.value = null
+    voicesLoaded.value = false
+    voicesError.value = err instanceof Error ? err.message : '加载角色语音失败'
+  } finally {
+    voicesLoading.value = false
+  }
+}
+
+function selectVoices() {
+  activeTab.value = 'voices'
+  if (!voicesLoaded.value && !voicesLoading.value) void loadVoices()
+}
+
+const tabs = [
+  { key: 'basic', label: '基本信息' },
+  { key: 'skills', label: '技能' },
+  { key: 'constellations', label: '命之座' },
+  { key: 'stories', label: '故事' },
+  { key: 'voices', label: '语音' },
+] as const
+
+function selectTab(key: (typeof tabs)[number]['key']) {
+  if (key === 'skills') {
+    selectSkills()
+    return
+  }
+
+  if (key === 'constellations') {
+    selectConstellations()
+    return
+  }
+
+  if (key === 'stories') {
+    selectStories()
+    return
+  }
+
+  if (key === 'voices') {
+    selectVoices()
+    return
+  }
+
+  activeTab.value = key
+}
+
 watch(
   avatarId,
   () => {
@@ -171,6 +307,18 @@ watch(
     skillsError.value = null
     skillsLoaded.value = false
     skillsLoading.value = false
+    constellations.value = []
+    constellationsError.value = null
+    constellationsLoaded.value = false
+    constellationsLoading.value = false
+    stories.value = []
+    storiesError.value = null
+    storiesLoaded.value = false
+    storiesLoading.value = false
+    voices.value = null
+    voicesError.value = null
+    voicesLoaded.value = false
+    voicesLoading.value = false
     activeTab.value = 'basic'
     void load()
   },
@@ -189,20 +337,14 @@ watch(
 
       <nav v-if="avatar" class="avatar-detail__tabs">
         <button
+          v-for="tab in tabs"
+          :key="tab.key"
           type="button"
           class="avatar-detail__tab"
-          :class="{ 'is-active': activeTab === 'basic' }"
-          @click="activeTab = 'basic'"
+          :class="{ 'is-active': activeTab === tab.key }"
+          @click="selectTab(tab.key)"
         >
-          基本信息
-        </button>
-        <button
-          type="button"
-          class="avatar-detail__tab"
-          :class="{ 'is-active': activeTab === 'skills' }"
-          @click="selectSkills"
-        >
-          技能
+          {{ tab.label }}
         </button>
       </nav>
     </div>
@@ -271,11 +413,36 @@ watch(
       </template>
 
       <SkillSection
-        v-else
+        v-else-if="activeTab === 'skills'"
         :skills="skills"
         :loading="skillsLoading"
         :error="skillsError"
         @retry="loadSkills"
+      />
+
+      <ConstellationSection
+        v-else-if="activeTab === 'constellations'"
+        :constellations="constellations"
+        :loading="constellationsLoading"
+        :error="constellationsError"
+        @retry="loadConstellations"
+      />
+
+      <StorySection
+        v-else-if="activeTab === 'stories'"
+        :stories="stories"
+        :loading="storiesLoading"
+        :error="storiesError"
+        @retry="loadStories"
+      />
+
+      <VoiceSection
+        v-else-if="activeTab === 'voices'"
+        :dailies="voices?.dailies ?? []"
+        :battles="voices?.battles ?? []"
+        :loading="voicesLoading"
+        :error="voicesError"
+        @retry="loadVoices"
       />
     </div>
   </section>
