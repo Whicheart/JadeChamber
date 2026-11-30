@@ -109,11 +109,13 @@ const talentLevels = computed<MaterialLevel[]>(() =>
   })),
 )
 
-const breakthroughSections = [{ label: '角色等级', min: 1, max: 90, from: 1, to: 90 }]
+const breakthroughSections = [
+  { label: '角色等级', min: 1, max: 90, from: 1, to: 90, kind: 'breakthrough' as const },
+]
 const talentSections = [
-  { label: '普通攻击', min: 1, max: 10, from: 1, to: 10 },
-  { label: '元素战技', min: 1, max: 10, from: 1, to: 10 },
-  { label: '元素爆发', min: 1, max: 10, from: 1, to: 10 },
+  { label: '普通攻击', min: 1, max: 10, from: 1, to: 10, kind: 'talent' as const },
+  { label: '元素战技', min: 1, max: 10, from: 1, to: 10, kind: 'talent' as const },
+  { label: '元素爆发', min: 1, max: 10, from: 1, to: 10, kind: 'talent' as const },
 ]
 
 async function load() {
