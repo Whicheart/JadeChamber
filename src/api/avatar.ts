@@ -3,8 +3,15 @@ import type {
   ApiResult,
   AvatarBaseInfoResponse,
   AvatarBrief,
+  AvatarConstellationResponse,
   AvatarListParams,
   AvatarSkillResponse,
+  AvatarStoryResponse,
+  AvatarVoiceResponse,
+  Battle,
+  Constellation,
+  Daily,
+  Story,
 } from '../types'
 
 const AVATAR_LIST_PATH = '/avatar/list'
@@ -69,4 +76,69 @@ export async function getAvatarSkills(id: number): Promise<AvatarSkillResponse> 
   }
 
   return data.data
+}
+
+/** 获取角色命之座。依据 GET /avatar/{id}/constellations。 */
+export async function getAvatarConstellations(id: number): Promise<Constellation[]> {
+  const url = `${AVATAR_DETAIL_PATH}/${id}/constellations`
+  const { data } = await http.get<ApiResult<AvatarConstellationResponse>>(url)
+
+  if (data.code !== 200) {
+    throw new ApiError(data.msg ?? '获取角色命之座失败', {
+      status: data.code,
+      method: 'GET',
+      url,
+    })
+  }
+
+  if (!data.data) {
+    throw new ApiError('角色命之座不存在', { status: data.code, method: 'GET', url })
+  }
+
+  return data.data.constellations ?? []
+}
+
+/** 获取角色故事。依据 GET /avatar/{id}/stories。 */
+export async function getAvatarStories(id: number): Promise<Story[]> {
+  const url = `${AVATAR_DETAIL_PATH}/${id}/stories`
+  const { data } = await http.get<ApiResult<AvatarStoryResponse>>(url)
+
+  if (data.code !== 200) {
+    throw new ApiError(data.msg ?? '获取角色故事失败', {
+      status: data.code,
+      method: 'GET',
+      url,
+    })
+  }
+
+  if (!data.data) {
+    throw new ApiError('角色故事不存在', { status: data.code, method: 'GET', url })
+  }
+
+  return data.data.stories ?? []
+}
+
+/** 获取角色语音。依据 GET /avatar/{id}/voices。 */
+export async function getAvatarVoices(
+  id: number,
+): Promise<{ dailies: Daily[]; battles: Battle[] }> {
+  const url = `${AVATAR_DETAIL_PATH}/${id}/voices`
+  const { data } = await http.get<ApiResult<AvatarVoiceResponse>>(url)
+
+  if (data.code !== 200) {
+    throw new ApiError(data.msg ?? '获取角色语音失败', {
+      status: data.code,
+      method: 'GET',
+      url,
+    })
+  }
+
+  if (!data.data) {
+    throw new ApiError('角色语音不存在', { status: data.code, method: 'GET', url })
+  }
+
+  return {
+    dailies: data.data.dailies ?? [],
+    battles: data.data.battles ?? [],
+  }
 }
