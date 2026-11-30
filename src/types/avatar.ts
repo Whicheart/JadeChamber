@@ -195,7 +195,8 @@ export interface AvatarOutfitResponse {
 export interface Story {
   tips?: string[]
   title?: string
-  text?: string
+  /** 实际响应可能为 null。 */
+  text?: string | null
 }
 
 /** 角色故事响应 */
