@@ -5,7 +5,7 @@
 ## 主要功能
 
 - 角色列表：以卡片展示角色立绘与名称，点击卡片查看角色详情。
-- 角色详情：展示角色立绘、基本资料与简介。
+- 角色详情：展示角色立绘、基本资料、属性、材料、技能、命之座、故事与语音。
 - 武器列表：以卡片展示武器卡图与名称。
 - 圣遗物列表：以卡片展示圣遗物套装图标与名称。
 - 敌对生物列表：以卡片展示怪物图标与名称。
@@ -33,16 +33,16 @@
 
 ## 常用命令
 
-| 命令 | 说明 |
-| --- | --- |
-| `npm install` | 安装依赖 |
-| `npm run dev` | 启动开发服务器 |
-| `npm run build` | 类型检查并构建生产版本 |
-| `npm run preview` | 预览生产构建 |
-| `npm run type-check` | 执行 TypeScript 类型检查 |
-| `npm run lint` | 使用 ESLint 检查 `src/` |
-| `npm run test:unit` | 运行单元测试 |
-| `npm run format` | 使用 Prettier 格式化 `src/` |
+| 命令                 | 说明                        |
+| -------------------- | --------------------------- |
+| `npm install`        | 安装依赖                    |
+| `npm run dev`        | 启动开发服务器              |
+| `npm run build`      | 类型检查并构建生产版本      |
+| `npm run preview`    | 预览生产构建                |
+| `npm run type-check` | 执行 TypeScript 类型检查    |
+| `npm run lint`       | 使用 ESLint 检查 `src/`     |
+| `npm run test:unit`  | 运行单元测试                |
+| `npm run format`     | 使用 Prettier 格式化 `src/` |
 
 ## 后端接口
 
