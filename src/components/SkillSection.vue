@@ -125,10 +125,10 @@ function toggleDesc(skill: SkillItem): void {
   switchStates[key] = !isAfter(skill)
 }
 
-/** 当前状态字段与 extraDesc 拼接后整体按富文本处理。 */
+/** 当前状态字段、loreDesc 与 extraDesc 拼接后整体按富文本处理。 */
 function skillText(skill: SkillItem): string {
   const body = isAfter(skill) ? (skill.descExtra ?? skill.desc) : (skill.desc ?? skill.descExtra)
-  return [body, skill.extraDesc].filter(Boolean).join('')
+  return [body, skill.loreDesc, skill.extraDesc].filter(Boolean).join('')
 }
 </script>
 
@@ -183,12 +183,6 @@ function skillText(skill: SkillItem): string {
               </div>
 
               <div class="skill-section__desc" v-html="formatRichText(skillText(skill))"></div>
-
-              <p
-                v-if="skill.loreDesc"
-                class="skill-section__lore"
-                v-html="formatRichText(skill.loreDesc)"
-              ></p>
 
               <template v-if="hasLevels(skill)">
                 <label class="skill-section__level">
@@ -311,15 +305,9 @@ function skillText(skill: SkillItem): string {
   font-size: $font-size-lg;
 }
 
-.skill-section__desc,
-.skill-section__lore {
+.skill-section__desc {
   color: $color-text-secondary;
   line-height: var(--line-height-base);
-}
-
-.skill-section__lore {
-  color: $color-text-muted;
-  font-size: $font-size-sm;
 }
 
 .skill-section__level {
