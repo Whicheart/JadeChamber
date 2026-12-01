@@ -498,11 +498,19 @@ watch(
 .avatar-detail__tabs {
   display: flex;
   gap: $space-2;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 .avatar-detail__tab {
+  flex-shrink: 0;
   padding: $space-2 $space-4;
   color: $color-text-secondary;
+  white-space: nowrap;
   background: transparent;
   border: none;
   border-bottom: 2px solid transparent;
