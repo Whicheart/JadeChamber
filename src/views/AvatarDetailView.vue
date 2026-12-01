@@ -10,9 +10,9 @@ import {
   getAvatarVoices,
 } from '../api/avatar'
 import AttributePanel from '../components/AttributePanel.vue'
-import BreakthroughCalculator from '../components/BreakthroughCalculator.vue'
+import BreakthroughMaterialCalculator from '../components/BreakthroughMaterialCalculator.vue'
 import ConstellationSection from '../components/ConstellationSection.vue'
-import MaterialCalculator from '../components/MaterialCalculator.vue'
+import TalentMaterialCalculator from '../components/TalentMaterialCalculator.vue'
 import SkillSection from '../components/SkillSection.vue'
 import StorySection from '../components/StorySection.vue'
 import VoiceSection from '../components/VoiceSection.vue'
@@ -24,7 +24,7 @@ import type {
   Daily,
   Story,
 } from '../types'
-import { buildBreakthroughStages } from '../utils/breakthrough'
+import { buildBreakthroughStages } from '../utils/material'
 import { weaponOptions } from '../utils/filterIcons'
 import { buildImageUrl } from '../utils/imageUrl'
 import type { MaterialLevel } from '../utils/material'
@@ -392,8 +392,12 @@ watch(
             :ascension-stat-name="avatar.ascensionStatName"
             :ascension-stat-value="avatar.ascensionStatValue"
           />
-          <BreakthroughCalculator v-if="materials" title="突破材料" :stages="breakthroughStages" />
-          <MaterialCalculator
+          <BreakthroughMaterialCalculator
+            v-if="materials"
+            title="突破材料"
+            :stages="breakthroughStages"
+          />
+          <TalentMaterialCalculator
             v-if="materials"
             title="技能材料"
             :sections="talentSections"

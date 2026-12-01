@@ -4,7 +4,7 @@ import { computed, reactive } from 'vue'
 import MaterialList from './MaterialList.vue'
 import type { CostItem } from '../types'
 import {
-  collectMaterials,
+  collectTalentMaterials,
   mergeMaterials,
   type MaterialKind,
   type MaterialLevel,
@@ -45,10 +45,10 @@ function normalize(row: { min: number; max: number; from: number; to: number }) 
 }
 
 const items = computed<CostItem[]>(() => {
-  const kind = props.sections[0]?.kind ?? 'breakthrough'
+  const kind = props.sections[0]?.kind ?? 'talent'
 
   return mergeMaterials(
-    rows.map((row) => collectMaterials(props.levels, row.from, row.to)),
+    rows.map((row) => collectTalentMaterials(props.levels, row.from, row.to)),
     kind,
   )
 })

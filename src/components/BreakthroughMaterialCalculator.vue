@@ -5,13 +5,15 @@ import MaterialList from './MaterialList.vue'
 import type { CostItem } from '../types'
 import {
   chooseBreakthroughCap,
-  collectBreakthroughMaterials,
   isBreakthroughTrigger,
   normalizeBreakthroughLevel,
   resolveBreakthroughCap,
+} from '../utils/breakthroughCap'
+import {
+  collectBreakthroughMaterials,
+  mergeMaterials,
   type BreakthroughStage,
-} from '../utils/breakthrough'
-import { mergeMaterials } from '../utils/material'
+} from '../utils/material'
 
 const props = defineProps<{
   title?: string
