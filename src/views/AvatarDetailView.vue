@@ -10,6 +10,7 @@ import {
   getAvatarVoices,
 } from '../api/avatar'
 import AttributePanel from '../components/AttributePanel.vue'
+import BreakthroughCalculator from '../components/BreakthroughCalculator.vue'
 import ConstellationSection from '../components/ConstellationSection.vue'
 import MaterialCalculator from '../components/MaterialCalculator.vue'
 import SkillSection from '../components/SkillSection.vue'
@@ -23,6 +24,7 @@ import type {
   Daily,
   Story,
 } from '../types'
+import { buildBreakthroughStages } from '../utils/breakthrough'
 import { weaponOptions } from '../utils/filterIcons'
 import { buildImageUrl } from '../utils/imageUrl'
 import type { MaterialLevel } from '../utils/material'
@@ -125,12 +127,8 @@ const infoItems = computed<{ label: string; value: string }[]>(() => {
 
 const materials = computed(() => avatar.value?.materials?.[0])
 
-const breakthroughLevels = computed<MaterialLevel[]>(() =>
-  (materials.value?.levelUpMaterial ?? []).map((item) => ({
-    level: item.unlockMaxLevel ?? 0,
-    moraCost: item.moraCost,
-    costItems: item.costItems,
-  })),
+const breakthroughStages = computed(() =>
+  buildBreakthroughStages(materials.value?.levelUpMaterial ?? []),
 )
 
 const talentLevels = computed<MaterialLevel[]>(() =>
@@ -141,9 +139,6 @@ const talentLevels = computed<MaterialLevel[]>(() =>
   })),
 )
 
-const breakthroughSections = [
-  { label: '角色等级', min: 1, max: 90, from: 1, to: 90, kind: 'breakthrough' as const },
-]
 const talentSections = [
   { label: '普通攻击', min: 1, max: 10, from: 1, to: 10, kind: 'talent' as const },
   { label: '元素战技', min: 1, max: 10, from: 1, to: 10, kind: 'talent' as const },
@@ -397,12 +392,7 @@ watch(
             :ascension-stat-name="avatar.ascensionStatName"
             :ascension-stat-value="avatar.ascensionStatValue"
           />
-          <MaterialCalculator
-            v-if="materials"
-            title="突破材料"
-            :sections="breakthroughSections"
-            :levels="breakthroughLevels"
-          />
+          <BreakthroughCalculator v-if="materials" title="突破材料" :stages="breakthroughStages" />
           <MaterialCalculator
             v-if="materials"
             title="技能材料"
