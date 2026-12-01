@@ -8,7 +8,7 @@ import SearchInput from '../components/SearchInput.vue'
 import { useResourceList } from '../composables/useResourceList'
 import ListLayout from '../layouts/ListLayout.vue'
 import type { FilterGroup, ListCardItem, RelicSetBrief, ReliquaryListParams } from '../types'
-import { relicRankOptions } from '../utils/filterIcons'
+import { relicRankOptions } from '../utils/filterOptions'
 import { getRelicSetIcon } from '../utils/reliquaryImage'
 
 const filterGroups: FilterGroup[] = [{ key: 'ranks', name: '星级', buttons: relicRankOptions }]

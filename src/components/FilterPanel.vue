@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FilterButtonConfig, FilterGroup, FilterSelection } from '../types'
-import { filterButtonBackground } from '../utils/filterIcons'
+import { filterButtonBackground } from '../utils/filterOptions'
 
 const props = defineProps<{
   groups: FilterGroup[]

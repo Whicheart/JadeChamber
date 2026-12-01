@@ -8,7 +8,7 @@ import SearchInput from '../components/SearchInput.vue'
 import { useResourceList } from '../composables/useResourceList'
 import ListLayout from '../layouts/ListLayout.vue'
 import type { FilterGroup, ListCardItem, WeaponBrief, WeaponListParams } from '../types'
-import { weaponOptions, weaponRankOptions } from '../utils/filterIcons'
+import { weaponOptions, weaponRankOptions } from '../utils/filterOptions'
 import { getWeaponCardImage, getWeaponIcon } from '../utils/weaponImage'
 
 const filterGroups: FilterGroup[] = [

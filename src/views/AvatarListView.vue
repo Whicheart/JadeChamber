@@ -9,7 +9,7 @@ import { useResourceList } from '../composables/useResourceList'
 import ListLayout from '../layouts/ListLayout.vue'
 import type { AvatarBrief, AvatarListParams, FilterGroup, ListCardItem } from '../types'
 import { getAvatarIcon, getGachaImage } from '../utils/avatarImage'
-import { elementOptions, qualityOptions, weaponOptions } from '../utils/filterIcons'
+import { elementOptions, qualityOptions, weaponOptions } from '../utils/filterOptions'
 
 const filterGroups: FilterGroup[] = [
   { key: 'elements', name: '元素', buttons: elementOptions },

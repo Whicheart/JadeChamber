@@ -8,7 +8,7 @@ import SearchInput from '../components/SearchInput.vue'
 import { useResourceList } from '../composables/useResourceList'
 import ListLayout from '../layouts/ListLayout.vue'
 import type { FilterGroup, ListCardItem, MonsterBrief, MonsterListParams } from '../types'
-import { monsterTypeOptions } from '../utils/filterIcons'
+import { monsterTypeOptions } from '../utils/filterOptions'
 import { getMonsterIcon } from '../utils/monsterImage'
 
 const filterGroups: FilterGroup[] = [{ key: 'types', name: '类型', buttons: monsterTypeOptions }]

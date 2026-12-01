@@ -25,7 +25,7 @@ import type {
   Story,
 } from '../types'
 import { buildBreakthroughStages } from '../utils/material'
-import { weaponOptions } from '../utils/filterIcons'
+import { weaponOptions } from '../utils/filterOptions'
 import { buildImageUrl } from '../utils/imageUrl'
 import type { MaterialLevel } from '../utils/material'
 
