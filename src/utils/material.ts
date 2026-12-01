@@ -3,14 +3,14 @@ import type { CostItem } from '../types'
 /** 材料表类型：突破与天赋的类别优先级不同。 */
 export type MaterialKind = 'breakthrough' | 'talent'
 
-/** 材料档位：level 为该档位达到的等级（突破为 unlockMaxLevel，天赋为 level）。 */
+/** 材料档位：level 为该档位达到的等级。 */
 export interface MaterialLevel {
   level: number
   moraCost?: number
   costItems?: CostItem[]
 }
 
-const MORA_ITEM: CostItem = { name: '摩拉', iconName: 'UI_ItemIcon_202' }
+export const MORA_ITEM: CostItem = { name: '摩拉', iconName: 'UI_ItemIcon_202' }
 
 /** 突破材料类别优先级：水晶 → boss 产物 → 地区特产 → 小怪产物。 */
 const BREAKTHROUGH_ORDER: Record<string, number> = {
