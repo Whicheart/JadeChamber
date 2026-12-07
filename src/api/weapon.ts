@@ -1,7 +1,8 @@
-import { fetchList } from './index'
-import type { WeaponBrief, WeaponListParams } from '../types'
+import { ApiError, fetchList, http } from './index'
+import type { ApiResult, WeaponBaseInfoResponse, WeaponBrief, WeaponListParams } from '../types'
 
 const WEAPON_LIST_PATH = '/weapon/list'
+const WEAPON_DETAIL_PATH = '/weapon'
 
 /** 将查询参数转换为接口实际接收的字符串形式（数组以逗号分隔）。 */
 function toQueryParams(params: WeaponListParams): Record<string, string> {
@@ -21,4 +22,24 @@ function toQueryParams(params: WeaponListParams): Record<string, string> {
  */
 export async function getWeaponList(params: WeaponListParams = {}): Promise<WeaponBrief[]> {
   return fetchList<WeaponBrief>(WEAPON_LIST_PATH, toQueryParams(params), '获取武器列表失败')
+}
+
+/** 获取武器基础信息。依据 GET /weapon/{id}/base-info。 */
+export async function getWeaponBaseInfo(id: number): Promise<WeaponBaseInfoResponse> {
+  const url = `${WEAPON_DETAIL_PATH}/${id}/base-info`
+  const { data } = await http.get<ApiResult<WeaponBaseInfoResponse>>(url)
+
+  if (data.code !== 200) {
+    throw new ApiError(data.msg ?? '获取武器详情失败', {
+      status: data.code,
+      method: 'GET',
+      url,
+    })
+  }
+
+  if (!data.data) {
+    throw new ApiError('武器不存在', { status: data.code, method: 'GET', url })
+  }
+
+  return data.data
 }
