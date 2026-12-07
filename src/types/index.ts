@@ -1,4 +1,5 @@
 export * from './common'
+export * from './attribute'
 export * from './avatar'
 export * from './weapon'
 export * from './reliquary'

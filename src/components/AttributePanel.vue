@@ -1,40 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import type { AttributeItem } from '../types'
 
-import { formatAscensionValue, formatAttributeValue } from '../utils/attributeFormat'
-
-const props = defineProps<{
-  hp?: number[]
-  atk?: number[]
-  def?: number[]
-  elementMastery?: number | null
-  ascensionStatName?: string
-  ascensionStatValue?: number[]
+defineProps<{
+  items: AttributeItem[]
 }>()
 
-const level = ref(90)
-
-const baseValues = computed(() =>
-  [
-    { label: '生命值', value: props.hp?.[level.value - 1] },
-    { label: '攻击力', value: props.atk?.[level.value - 1] },
-    { label: '防御力', value: props.def?.[level.value - 1] },
-  ].map((item) => ({
-    label: item.label,
-    value: item.value == null ? '—' : formatAttributeValue(item.value),
-  })),
-)
-
-const masteryText = computed(() =>
-  props.elementMastery == null ? '' : formatAttributeValue(props.elementMastery),
-)
-
-const ascensionText = computed(() => {
-  const value = props.ascensionStatValue?.[level.value - 1]
-  if (value == null) return ''
-
-  return formatAscensionValue(props.ascensionStatName, value)
-})
+const level = defineModel<number>('level', { default: 90 })
 </script>
 
 <template>
@@ -55,17 +26,13 @@ const ascensionText = computed(() => {
     </header>
 
     <dl class="attribute-panel__list">
-      <div v-for="item in baseValues" :key="item.label" class="attribute-panel__item">
+      <div
+        v-for="(item, index) in items"
+        :key="`${item.label}-${index}`"
+        class="attribute-panel__item"
+      >
         <dt>{{ item.label }}</dt>
         <dd>{{ item.value }}</dd>
-      </div>
-      <div v-if="masteryText" class="attribute-panel__item">
-        <dt>元素精通</dt>
-        <dd>{{ masteryText }}</dd>
-      </div>
-      <div v-if="ascensionStatName && ascensionText" class="attribute-panel__item">
-        <dt>{{ ascensionStatName }}</dt>
-        <dd>{{ ascensionText }}</dd>
       </div>
     </dl>
   </section>

@@ -17,6 +17,7 @@ import SkillSection from '../components/SkillSection.vue'
 import StorySection from '../components/StorySection.vue'
 import VoiceSection from '../components/VoiceSection.vue'
 import type {
+  AttributeItem,
   AvatarBaseInfoResponse,
   AvatarSkillResponse,
   Battle,
@@ -24,6 +25,7 @@ import type {
   Daily,
   Story,
 } from '../types'
+import { formatAscensionValue, formatAttributeValue } from '../utils/attributeFormat'
 import { buildBreakthroughStages } from '../utils/material'
 import { weaponOptions } from '../utils/filterOptions'
 import { buildImageUrl } from '../utils/imageUrl'
@@ -121,6 +123,38 @@ const infoItems = computed<{ label: string; value: string }[]>(() => {
   }
 
   if (releaseDateText.value) items.push({ label: '上线时间', value: releaseDateText.value })
+
+  return items
+})
+
+const attributeLevel = ref(90)
+
+const attributeItems = computed<AttributeItem[]>(() => {
+  const data = avatar.value
+  if (!data) return []
+
+  const index = attributeLevel.value - 1
+  const baseItems = [
+    { label: '生命值', value: data.hp?.[index] },
+    { label: '攻击力', value: data.atk?.[index] },
+    { label: '防御力', value: data.def?.[index] },
+  ].map((item) => ({
+    label: item.label,
+    value: item.value == null ? '—' : formatAttributeValue(item.value),
+  }))
+
+  const items: AttributeItem[] = baseItems
+
+  if (data.elementMastery != null) {
+    const masteryText = formatAttributeValue(data.elementMastery)
+    if (masteryText) items.push({ label: '元素精通', value: masteryText })
+  }
+
+  const ascensionValue = data.ascensionStatValue?.[index]
+  if (data.ascensionStatName && ascensionValue != null) {
+    const ascensionText = formatAscensionValue(data.ascensionStatName, ascensionValue)
+    if (ascensionText) items.push({ label: data.ascensionStatName, value: ascensionText })
+  }
 
   return items
 })
@@ -272,6 +306,10 @@ const tabs = [
 ] as const
 
 function selectTab(key: (typeof tabs)[number]['key']) {
+  if (activeTab.value === 'basic' && key !== 'basic') {
+    attributeLevel.value = 90
+  }
+
   if (key === 'skills') {
     selectSkills()
     return
@@ -384,14 +422,7 @@ watch(
         </div>
 
         <div class="avatar-detail__details">
-          <AttributePanel
-            :hp="avatar.hp"
-            :atk="avatar.atk"
-            :def="avatar.def"
-            :element-mastery="avatar.elementMastery"
-            :ascension-stat-name="avatar.ascensionStatName"
-            :ascension-stat-value="avatar.ascensionStatValue"
-          />
+          <AttributePanel v-model:level="attributeLevel" :items="attributeItems" />
           <BreakthroughMaterialCalculator
             v-if="materials"
             title="突破材料"
