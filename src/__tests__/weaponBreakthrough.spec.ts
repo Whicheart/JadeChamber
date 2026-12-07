@@ -21,7 +21,8 @@ describe('weaponBreakthrough', () => {
 
   it('collects the full 1-90 breakthrough cost', () => {
     const stages = buildWeaponBreakthroughStages(materials)
-    const items = mergeMaterials([collectBreakthroughMaterials(stages, 20, 90)], 'breakthrough')
+    const anchors = stages[stages.length - 1]?.costItems ?? []
+    const items = mergeMaterials(collectBreakthroughMaterials(stages, 20, 90), anchors)
 
     expect(items.find((item) => item.name === '摩拉')?.count).toBe(2100)
     expect(items).toHaveLength(7)

@@ -9,9 +9,11 @@ const talentLevels: MaterialLevel[] = [
   { level: 6, moraCost: 60000, costItems: [{ id: 1, name: '甲', count: 3 }] },
 ]
 
+const talentAnchors = [{ id: 1, name: '甲', count: 1 }]
+
 describe('collectTalentMaterials', () => {
   it('collects levels in (from, to]', () => {
-    const items = mergeMaterials([collectTalentMaterials(talentLevels, 1, 6)], 'talent')
+    const items = mergeMaterials(collectTalentMaterials(talentLevels, 1, 6), talentAnchors)
 
     expect(items.find((item) => item.id === 1)?.count).toBe(4)
     expect(items.find((item) => item.id === 2)?.count).toBe(2)
@@ -19,7 +21,7 @@ describe('collectTalentMaterials', () => {
   })
 
   it('only collects the crossed levels', () => {
-    const items = mergeMaterials([collectTalentMaterials(talentLevels, 4, 6)], 'talent')
+    const items = mergeMaterials(collectTalentMaterials(talentLevels, 4, 6), talentAnchors)
 
     expect(items.find((item) => item.id === 1)?.count).toBe(3)
     expect(items.find((item) => item.id === 2)?.count).toBe(2)
@@ -35,16 +37,12 @@ describe('mergeMaterials', () => {
   it('merges counts by id and mora by name', () => {
     const merged = mergeMaterials(
       [
-        [
-          { id: 1, name: '甲', count: 1 },
-          { name: '摩拉', iconName: 'UI_ItemIcon_202', count: 20000 },
-        ],
-        [
-          { id: 1, name: '甲', count: 2 },
-          { name: '摩拉', iconName: 'UI_ItemIcon_202', count: 40000 },
-        ],
+        { id: 1, name: '甲', count: 1 },
+        { name: '摩拉', iconName: 'UI_ItemIcon_202', count: 20000 },
+        { id: 1, name: '甲', count: 2 },
+        { name: '摩拉', iconName: 'UI_ItemIcon_202', count: 40000 },
       ],
-      'breakthrough',
+      [],
     )
 
     expect(merged).toHaveLength(2)
@@ -52,56 +50,68 @@ describe('mergeMaterials', () => {
     expect(merged.find((item) => item.name === '摩拉')?.count).toBe(60000)
   })
 
-  it('sorts by category then id and puts mora last', () => {
+  it('groups variants by the last-stage anchors and puts high quality first', () => {
+    const anchors = [
+      { id: 104164, name: '哀叙冰玉', count: 1 },
+      { id: 113023, name: '恒常机关之心', count: 1 },
+      { id: 101202, name: '绯樱绣球', count: 1 },
+      { id: 112046, name: '名刀镡', count: 1 },
+    ]
     const merged = mergeMaterials(
       [
-        [
-          { id: 104141, name: '碎屑', count: 1 },
-          { id: 104144, name: '紫晶', count: 1 },
-          { name: '摩拉', iconName: 'UI_ItemIcon_202', count: 1 },
-          { id: 101274, name: '凝液', count: 1 },
-          { id: 113093, name: '新芽', count: 1 },
-        ],
+        { id: 104161, name: '碎屑', count: 1 },
+        { id: 104162, name: '断片', count: 1 },
+        { id: 104164, name: '哀叙冰玉', count: 1 },
+        { id: 113023, name: '恒常机关之心', count: 1 },
+        { id: 101202, name: '绯樱绣球', count: 2 },
+        { id: 112044, name: '破旧的刀镡', count: 1 },
+        { id: 112046, name: '名刀镡', count: 1 },
+        { name: '摩拉', count: 1 },
       ],
-      'breakthrough',
+      anchors,
     )
 
-    expect(merged.map((item) => item.id)).toEqual([104144, 104141, 113093, 101274, undefined])
-    expect(merged[merged.length - 1]?.name).toBe('摩拉')
+    expect(merged.map((item) => item.id)).toEqual([
+      104164,
+      104162,
+      104161,
+      113023,
+      101202,
+      112046,
+      112044,
+      undefined,
+    ])
   })
 
-  it('sorts breakthrough materials by category then id', () => {
+  it('uses the nearest higher anchor to separate families with the same prefix', () => {
+    const anchors = [
+      { id: 114052, name: '悠古弦音的终章', count: 1 },
+      { id: 112088, name: '浊水的终章', count: 1 },
+      { id: 112082, name: '异海的终章', count: 1 },
+    ]
     const merged = mergeMaterials(
       [
-        [
-          { id: 112149, name: '嵌合种', count: 1 },
-          { id: 100057, name: '蒲公英籽', count: 1 },
-          { id: 113001, name: '飓风之种', count: 1 },
-          { id: 104141, name: '碎屑', count: 1 },
-          { name: '摩拉', count: 1 },
-        ],
+        { id: 114049, name: '悠古弦音的余韵', count: 1 },
+        { id: 112086, name: '浊水的余韵', count: 1 },
+        { id: 112080, name: '异海的余韵', count: 1 },
       ],
-      'breakthrough',
+      anchors,
     )
 
-    expect(merged.map((item) => item.id)).toEqual([104141, 113001, 100057, 112149, undefined])
+    expect(merged.map((item) => item.name)).toEqual(['悠古弦音的余韵', '浊水的余韵', '异海的余韵'])
   })
 
-  it('sorts talent materials by category then id', () => {
+  it('puts materials without a matching anchor after the anchored families', () => {
+    const anchors = [{ id: 104164, name: '哀叙冰玉', count: 1 }]
     const merged = mergeMaterials(
       [
-        [
-          { id: 113003, name: '东风之翎', count: 1 },
-          { id: 104319, name: '智识之冕', count: 1 },
-          { id: 112005, name: '面具', count: 1 },
-          { id: 104365, name: '教导', count: 1 },
-          { name: '摩拉', count: 1 },
-        ],
+        { id: 104161, name: '碎屑', count: 1 },
+        { id: 200000, name: '未知材料', count: 1 },
       ],
-      'talent',
+      anchors,
     )
 
-    expect(merged.map((item) => item.id)).toEqual([104365, 112005, 113003, 104319, undefined])
+    expect(merged.map((item) => item.name)).toEqual(['碎屑', '未知材料'])
   })
 })
 

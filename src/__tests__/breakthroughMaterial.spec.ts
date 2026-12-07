@@ -88,7 +88,10 @@ describe('collectBreakthroughMaterials', () => {
 
     expect(ids).toEqual([1, 2, 3, 4, 5, 6])
 
-    const merged = mergeMaterials([raw], 'breakthrough')
+    const anchors = stages[stages.length - 1]?.costItems ?? []
+    const merged = mergeMaterials(raw, anchors)
+
+    expect(merged.map((item) => item.id)).toEqual([6, 5, 4, 3, 2, 1, undefined])
     expect(merged.find((item) => item.name === '摩拉')?.count).toBe(420000)
   })
 
