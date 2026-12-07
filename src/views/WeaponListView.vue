@@ -45,6 +45,7 @@ const cardItems = computed<ListCardItem[]>(() =>
     ratio: 0.5,
     fit: 'cover',
     position: 'center center',
+    to: weapon.id ? `/weapons/${weapon.id}` : undefined,
   })),
 )
 </script>
