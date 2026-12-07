@@ -174,9 +174,9 @@ const talentLevels = computed<MaterialLevel[]>(() =>
 )
 
 const talentSections = [
-  { label: '普通攻击', min: 1, max: 10, from: 1, to: 10, kind: 'talent' as const },
-  { label: '元素战技', min: 1, max: 10, from: 1, to: 10, kind: 'talent' as const },
-  { label: '元素爆发', min: 1, max: 10, from: 1, to: 10, kind: 'talent' as const },
+  { label: '普通攻击', min: 1, max: 10, from: 1, to: 10 },
+  { label: '元素战技', min: 1, max: 10, from: 1, to: 10 },
+  { label: '元素爆发', min: 1, max: 10, from: 1, to: 10 },
 ]
 
 async function load() {
