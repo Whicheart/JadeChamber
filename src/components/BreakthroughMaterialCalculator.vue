@@ -91,10 +91,12 @@ watch(
   },
 )
 
+const anchors = computed<CostItem[]>(() => props.stages[props.stages.length - 1]?.costItems ?? [])
+
 const items = computed<CostItem[]>(() =>
   mergeMaterials(
-    [collectBreakthroughMaterials(props.stages, initialCap.value, targetCap.value)],
-    'breakthrough',
+    collectBreakthroughMaterials(props.stages, initialCap.value, targetCap.value),
+    anchors.value,
   ),
 )
 </script>

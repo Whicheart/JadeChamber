@@ -3,12 +3,7 @@ import { computed, reactive } from 'vue'
 
 import MaterialList from './MaterialList.vue'
 import type { CostItem } from '../types'
-import {
-  collectTalentMaterials,
-  mergeMaterials,
-  type MaterialKind,
-  type MaterialLevel,
-} from '../utils/material'
+import { collectTalentMaterials, mergeMaterials, type MaterialLevel } from '../utils/material'
 
 const props = defineProps<{
   title?: string
@@ -18,7 +13,6 @@ const props = defineProps<{
     max: number
     from: number
     to: number
-    kind: MaterialKind
   }[]
   levels: MaterialLevel[]
 }>()
@@ -44,14 +38,21 @@ function normalize(row: { min: number; max: number; from: number; to: number }) 
   row.to = clamp(row.to, row.min, row.max)
 }
 
-const items = computed<CostItem[]>(() => {
-  const kind = props.sections[0]?.kind ?? 'talent'
+const anchors = computed<CostItem[]>(() => {
+  for (let index = props.levels.length - 1; index >= 0; index -= 1) {
+    const items = props.levels[index]?.costItems
+    if (items && items.length > 0) return items
+  }
 
-  return mergeMaterials(
-    rows.map((row) => collectTalentMaterials(props.levels, row.from, row.to)),
-    kind,
-  )
+  return []
 })
+
+const items = computed<CostItem[]>(() =>
+  mergeMaterials(
+    rows.flatMap((row) => collectTalentMaterials(props.levels, row.from, row.to)),
+    anchors.value,
+  ),
+)
 </script>
 
 <template>
