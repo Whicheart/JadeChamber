@@ -1,9 +1,11 @@
 import { ApiError, fetchList, http } from './index'
 import type {
   ApiResult,
+  RankLevel,
   RelicSetBrief,
   ReliquaryBaseInfoResponse,
   ReliquaryListParams,
+  ReliquaryPropRankResponse,
 } from '../types'
 
 const RELIQUARY_LIST_PATH = '/reliquary/list'
@@ -46,4 +48,20 @@ export async function getReliquaryBaseInfo(id: number): Promise<ReliquaryBaseInf
   }
 
   return data.data
+}
+
+/** 获取圣遗物词条档位。依据 GET /reliquary/prop-rank。 */
+export async function getReliquaryPropRank(): Promise<RankLevel[]> {
+  const url = `${RELIQUARY_DETAIL_PATH}/prop-rank`
+  const { data } = await http.get<ApiResult<ReliquaryPropRankResponse>>(url)
+
+  if (data.code !== 200) {
+    throw new ApiError(data.msg ?? '获取词条档位失败', {
+      status: data.code,
+      method: 'GET',
+      url,
+    })
+  }
+
+  return data.data?.rankLevels ?? []
 }
