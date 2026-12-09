@@ -1,7 +1,13 @@
-import { fetchList } from './index'
-import type { RelicSetBrief, ReliquaryListParams } from '../types'
+import { ApiError, fetchList, http } from './index'
+import type {
+  ApiResult,
+  RelicSetBrief,
+  ReliquaryBaseInfoResponse,
+  ReliquaryListParams,
+} from '../types'
 
 const RELIQUARY_LIST_PATH = '/reliquary/list'
+const RELIQUARY_DETAIL_PATH = '/reliquary'
 
 /** 将查询参数转换为接口实际接收的字符串形式（数组以逗号分隔）。 */
 function toQueryParams(params: ReliquaryListParams): Record<string, string> {
@@ -20,4 +26,24 @@ function toQueryParams(params: ReliquaryListParams): Record<string, string> {
  */
 export async function getReliquaryList(params: ReliquaryListParams = {}): Promise<RelicSetBrief[]> {
   return fetchList<RelicSetBrief>(RELIQUARY_LIST_PATH, toQueryParams(params), '获取圣遗物列表失败')
+}
+
+/** 获取圣遗物套装基础信息。依据 GET /reliquary/{id}/base-info。 */
+export async function getReliquaryBaseInfo(id: number): Promise<ReliquaryBaseInfoResponse> {
+  const url = `${RELIQUARY_DETAIL_PATH}/${id}/base-info`
+  const { data } = await http.get<ApiResult<ReliquaryBaseInfoResponse>>(url)
+
+  if (data.code !== 200) {
+    throw new ApiError(data.msg ?? '获取圣遗物详情失败', {
+      status: data.code,
+      method: 'GET',
+      url,
+    })
+  }
+
+  if (!data.data) {
+    throw new ApiError('圣遗物不存在', { status: data.code, method: 'GET', url })
+  }
+
+  return data.data
 }
