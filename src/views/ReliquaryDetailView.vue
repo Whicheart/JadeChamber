@@ -2,10 +2,11 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
-import { getReliquaryBaseInfo } from '../api/reliquary'
+import { getReliquaryBaseInfo, getReliquaryPropRank } from '../api/reliquary'
 import ReliquaryAffixSection from '../components/ReliquaryAffixSection.vue'
 import ReliquaryPartCard from '../components/ReliquaryPartCard.vue'
-import type { ReliquaryBaseInfoResponse } from '../types'
+import ReliquaryPropRankSection from '../components/ReliquaryPropRankSection.vue'
+import type { RankLevel, ReliquaryBaseInfoResponse } from '../types'
 import {
   formatRankLevel,
   getRelicSlotLabel,
@@ -21,6 +22,11 @@ const reliquary = ref<ReliquaryBaseInfoResponse | null>(null)
 const loading = ref(false)
 const error = ref<string | null>(null)
 const iconBroken = ref(false)
+
+const propRanks = ref<RankLevel[]>([])
+const propRanksLoading = ref(false)
+const propRanksError = ref<string | null>(null)
+let propRanksLoaded = false
 
 const reliquaryId = computed(() => {
   const raw = Array.isArray(route.params.id) ? route.params.id[0] : route.params.id
@@ -72,6 +78,23 @@ async function load() {
   }
 }
 
+/** 词条档位是全局数据，页面内只请求一次。 */
+async function loadPropRanks() {
+  if (propRanksLoaded) return
+
+  propRanksLoading.value = true
+  propRanksError.value = null
+
+  try {
+    propRanks.value = await getReliquaryPropRank()
+    propRanksLoaded = true
+  } catch (err) {
+    propRanksError.value = err instanceof Error ? err.message : '获取词条档位失败'
+  } finally {
+    propRanksLoading.value = false
+  }
+}
+
 watch(
   reliquaryId,
   () => {
@@ -79,6 +102,7 @@ watch(
     error.value = null
     iconBroken.value = false
     void load()
+    void loadPropRanks()
   },
   { immediate: true },
 )
@@ -135,6 +159,22 @@ watch(
       </section>
 
       <p v-else class="reliquary-detail__state">暂无部件信息</p>
+
+      <p v-if="propRanksLoading" class="reliquary-detail__state">词条档位加载中…</p>
+
+      <div
+        v-else-if="propRanksError"
+        class="reliquary-detail__state reliquary-detail__state--error"
+      >
+        <p>{{ propRanksError }}</p>
+        <button type="button" class="reliquary-detail__retry" @click="loadPropRanks">重试</button>
+      </div>
+
+      <ReliquaryPropRankSection
+        v-else
+        :rank-levels="propRanks"
+        :default-rank="reliquary.maxRankLevel"
+      />
     </template>
   </section>
 </template>
@@ -147,7 +187,6 @@ watch(
   display: flex;
   flex-direction: column;
   gap: $space-4;
-  max-width: 960px;
   margin: 0 auto;
 }
 
