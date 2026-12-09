@@ -36,6 +36,11 @@ const router = createRouter({
           component: () => import('../views/ReliquaryListView.vue'),
         },
         {
+          path: 'reliquaries/:id',
+          name: 'reliquary-detail',
+          component: () => import('../views/ReliquaryDetailView.vue'),
+        },
+        {
           path: 'monsters',
           name: 'monsters',
           component: () => import('../views/MonsterListView.vue'),
