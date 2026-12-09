@@ -3,6 +3,7 @@ import type { AttributeItem } from '../types'
 
 defineProps<{
   items: AttributeItem[]
+  max?: number
 }>()
 
 const level = defineModel<number>('level', { default: 90 })
@@ -19,7 +20,7 @@ const level = defineModel<number>('level', { default: 90 })
           class="attribute-panel__range"
           type="range"
           min="1"
-          max="100"
+          :max="max ?? 100"
           step="1"
         />
       </label>
