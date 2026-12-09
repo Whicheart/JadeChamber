@@ -29,7 +29,7 @@ function createRankLevel(rank: number, overrides: Partial<RankLevel> = {}): Rank
 
 describe('getPropLabel', () => {
   it('maps known prop types to short labels', () => {
-    expect(getPropLabel('FIGHT_PROP_HP')).toBe('生命值')
+    expect(getPropLabel('FIGHT_PROP_HP')).toBe('生命')
     expect(getPropLabel('FIGHT_PROP_HP_PERCENT')).toBe('生命%')
     expect(getPropLabel('FIGHT_PROP_PHYSICAL_ADD_HURT')).toBe('物伤')
   })
