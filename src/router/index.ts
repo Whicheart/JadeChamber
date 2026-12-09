@@ -46,6 +46,11 @@ const router = createRouter({
           component: () => import('../views/MonsterListView.vue'),
         },
         {
+          path: 'monsters/:id',
+          name: 'monster-detail',
+          component: () => import('../views/MonsterDetailView.vue'),
+        },
+        {
           path: 'damage-formula',
           name: 'damage-formula',
           component: () => import('../views/DamageFormulaView.vue'),

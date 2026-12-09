@@ -41,6 +41,7 @@ const cardItems = computed<ListCardItem[]>(() =>
     ratio: 1,
     fit: 'cover',
     position: 'center center',
+    to: monster.id ? `/monsters/${monster.id}` : undefined,
   })),
 )
 </script>
