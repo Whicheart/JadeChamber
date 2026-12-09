@@ -1,9 +1,8 @@
 ## 未使用
 
-| 接口/对象                                                      | 备注 |
-| -------------------------------------------------------------- | ---- |
-| `GET /api/avatar/{id}/outfits`（`AvatarOutfitResponse`）       | 4    |
-| `GET /api/monster/{id}/base-info`（`MonsterBaseInfoResponse`） | 3    |
+| 接口/对象                                                  | 备注 |
+| ---------------------------------------------------------- | ---- |
+| `GET /api/avatar/{id}/outfits`（`AvatarOutfitResponse`）   | 4    |
 
 ## 部分使用
 
@@ -19,7 +18,8 @@
 | `GET /api/weapon/{id}/base-info`（`WeaponBaseInfoResponse`）           | `id`                                                                                                   |                                                                      |
 | `GET /api/reliquary/list`（`RelicSetBrief`）                           | `setId`, `maxRankLevel`                                                                                | `maxRankLevel`要用在品质底图（**优先**）                             |
 | `GET /api/reliquary/{id}/base-info`（`ReliquaryBaseInfoResponse`）     | `setId`                                                                                                |                                                                      |
-| `GET /api/monster/list`（`MonsterBrief`）                              | `id`, `type`                                                                                           |                                                                      |
+| `GET /api/monster/{id}/base-info`（`MonsterBaseInfoResponse`）         | `id`                                                                                                   | 3                                                                    |
+| `GET /api/monster/list`（`MonsterBrief`）                              | `type`                                                                                                 |                                                                      |
 
 ## 已使用
 
