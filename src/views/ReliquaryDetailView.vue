@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { useRoute } from 'vue-router'
 
 import { getReliquaryBaseInfo, getReliquaryPropRank } from '../api/reliquary'
 import ReliquaryAffixSection from '../components/ReliquaryAffixSection.vue'
 import ReliquaryPartCard from '../components/ReliquaryPartCard.vue'
 import ReliquaryPropRankSection from '../components/ReliquaryPropRankSection.vue'
+import { useDetailBack } from '../composables/useDetailBack'
 import type { RankLevel, ReliquaryBaseInfoResponse } from '../types'
 import {
   formatRankLevel,
@@ -17,6 +18,7 @@ import {
 import { getRelicSetIcon } from '../utils/reliquaryImage'
 
 const route = useRoute()
+const { goBack } = useDetailBack('/reliquaries')
 
 const reliquary = ref<ReliquaryBaseInfoResponse | null>(null)
 const loading = ref(false)
@@ -111,9 +113,9 @@ watch(
 <template>
   <section class="reliquary-detail">
     <header class="reliquary-detail__header">
-      <RouterLink to="/reliquaries" class="reliquary-detail__back">
+      <button type="button" class="reliquary-detail__back" @click="goBack">
         <span class="reliquary-detail__back-icon"></span>
-      </RouterLink>
+      </button>
     </header>
 
     <p v-if="loading" class="reliquary-detail__state">加载中…</p>
@@ -205,6 +207,7 @@ watch(
   background-color: $color-bg-raised;
   border: 1px solid $color-border;
   border-radius: $radius-full;
+  cursor: pointer;
   transition:
     color $transition-base,
     border-color $transition-base;

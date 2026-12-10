@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { useRoute } from 'vue-router'
 
 import { getMonsterBaseInfo } from '../api/monster'
 import AttributePanel from '../components/AttributePanel.vue'
 import MonsterOverviewSection from '../components/MonsterOverviewSection.vue'
 import MonsterResistanceSection from '../components/MonsterResistanceSection.vue'
+import { useDetailBack } from '../composables/useDetailBack'
 import type { MonsterBaseInfoResponse } from '../types'
 import {
   buildMonsterAttributeItems,
@@ -18,6 +19,7 @@ import { formatRichText } from '../utils/richText'
 const DEFAULT_LEVEL = 90
 
 const route = useRoute()
+const { goBack } = useDetailBack('/monsters')
 
 const monster = ref<MonsterBaseInfoResponse | null>(null)
 const loading = ref(false)
@@ -80,9 +82,9 @@ watch(
 <template>
   <section class="monster-detail">
     <header class="monster-detail__header">
-      <RouterLink to="/monsters" class="monster-detail__back">
+      <button type="button" class="monster-detail__back" @click="goBack">
         <span class="monster-detail__back-icon"></span>
-      </RouterLink>
+      </button>
     </header>
 
     <p v-if="loading" class="monster-detail__state">加载中…</p>
@@ -142,6 +144,7 @@ watch(
   background-color: $color-bg-raised;
   border: 1px solid $color-border;
   border-radius: $radius-full;
+  cursor: pointer;
   transition:
     color $transition-base,
     border-color $transition-base;

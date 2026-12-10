@@ -16,6 +16,7 @@ import TalentMaterialCalculator from '../components/TalentMaterialCalculator.vue
 import SkillSection from '../components/SkillSection.vue'
 import StorySection from '../components/StorySection.vue'
 import VoiceSection from '../components/VoiceSection.vue'
+import { useDetailBack } from '../composables/useDetailBack'
 import type {
   AttributeItem,
   AvatarBaseInfoResponse,
@@ -32,6 +33,7 @@ import { buildImageUrl } from '../utils/imageUrl'
 import type { MaterialLevel } from '../utils/material'
 
 const route = useRoute()
+const { goBack } = useDetailBack('/avatars')
 
 const avatar = ref<AvatarBaseInfoResponse | null>(null)
 const loading = ref(false)
@@ -363,9 +365,9 @@ watch(
   <section class="avatar-detail">
     <div class="avatar-detail__sticky">
       <header class="avatar-detail__header">
-        <RouterLink to="/avatars" class="avatar-detail__back">
+        <button type="button" class="avatar-detail__back" @click="goBack">
           <span class="avatar-detail__back-icon"></span>
-        </RouterLink>
+        </button>
       </header>
 
       <nav v-if="avatar" class="avatar-detail__tabs">
@@ -566,6 +568,7 @@ watch(
   background-color: $color-bg-raised;
   border: 1px solid $color-border;
   border-radius: $radius-full;
+  cursor: pointer;
   transition:
     color $transition-base,
     border-color $transition-base;

@@ -1,18 +1,20 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { useRoute } from 'vue-router'
 
 import { getWeaponBaseInfo } from '../api/weapon'
 import AttributePanel from '../components/AttributePanel.vue'
 import BreakthroughMaterialCalculator from '../components/BreakthroughMaterialCalculator.vue'
 import WeaponAffixSection from '../components/WeaponAffixSection.vue'
 import WeaponOverviewSection from '../components/WeaponOverviewSection.vue'
+import { useDetailBack } from '../composables/useDetailBack'
 import type { WeaponBaseInfoResponse } from '../types'
 import { formatRichText } from '../utils/richText'
 import { buildWeaponBreakthroughStages } from '../utils/weaponBreakthrough'
 import { buildWeaponAttributeItems } from '../utils/weaponStats'
 
 const route = useRoute()
+const { goBack } = useDetailBack('/weapons')
 
 const weapon = ref<WeaponBaseInfoResponse | null>(null)
 const loading = ref(false)
@@ -73,9 +75,9 @@ watch(
 <template>
   <section class="weapon-detail">
     <header class="weapon-detail__header">
-      <RouterLink to="/weapons" class="weapon-detail__back">
+      <button type="button" class="weapon-detail__back" @click="goBack">
         <span class="weapon-detail__back-icon"></span>
-      </RouterLink>
+      </button>
     </header>
 
     <div v-if="loading" class="weapon-detail__state">加载中…</div>
@@ -147,6 +149,7 @@ watch(
   background-color: $color-bg-raised;
   border: 1px solid $color-border;
   border-radius: $radius-full;
+  cursor: pointer;
   transition:
     color $transition-base,
     border-color $transition-base;
