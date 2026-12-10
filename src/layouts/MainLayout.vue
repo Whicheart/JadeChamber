@@ -69,7 +69,11 @@ function closeDrawer() {
     <div v-if="drawerOpen" class="main-layout__overlay" @click="closeDrawer" />
 
     <main class="main-layout__content">
-      <RouterView />
+      <RouterView v-slot="{ Component }">
+        <KeepAlive include="AvatarListView,WeaponListView,ReliquaryListView,MonsterListView">
+          <component :is="Component" />
+        </KeepAlive>
+      </RouterView>
     </main>
   </div>
 </template>
