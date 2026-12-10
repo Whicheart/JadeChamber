@@ -1,4 +1,4 @@
-import { onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 
 import type { FilterSelection } from '../types'
@@ -26,6 +26,7 @@ export interface UseResourceListReturn<T> {
   retry: () => void
   handleSearchEnter: () => void
   handleSelectionUpdate: (value: FilterSelection) => void
+  reset: () => void
 }
 
 export function useResourceList<T, P>(
@@ -42,6 +43,7 @@ export function useResourceList<T, P>(
 
   let requestId = 0
   let searchTimer: ReturnType<typeof setTimeout> | undefined
+  let skipNextLoad = false
 
   async function load() {
     const currentId = ++requestId
@@ -75,12 +77,42 @@ export function useResourceList<T, P>(
     Object.assign(selection, value)
   }
 
+  /** 恢复默认状态并重新加载：清空搜索词与筛选，跳过由此触发的重复请求。 */
+  function reset() {
+    skipNextLoad = true
+
+    if (searchTimer) {
+      clearTimeout(searchTimer)
+      searchTimer = undefined
+    }
+
+    searchText.value = ''
+    Object.assign(selection, initialSelection)
+    items.value = []
+    error.value = null
+
+    void nextTick(() => {
+      skipNextLoad = false
+      void load()
+    })
+  }
+
   watch(searchText, () => {
+    if (skipNextLoad) return
+
     if (searchTimer) clearTimeout(searchTimer)
     searchTimer = setTimeout(() => void load(), debounceMs)
   })
 
-  watch(selection, () => void load(), { deep: true })
+  watch(
+    selection,
+    () => {
+      if (skipNextLoad) return
+
+      void load()
+    },
+    { deep: true },
+  )
 
   onMounted(() => void load())
 
@@ -98,5 +130,6 @@ export function useResourceList<T, P>(
     retry,
     handleSearchEnter,
     handleSelectionUpdate,
+    reset,
   }
 }
