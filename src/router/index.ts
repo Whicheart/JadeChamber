@@ -1,9 +1,15 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import type { RouteLocationNormalized } from 'vue-router'
 
 import MainLayout from '../layouts/MainLayout.vue'
 
+let previousRoute: RouteLocationNormalized | null = null
+
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
+  scrollBehavior(_to, _from, savedPosition) {
+    return savedPosition ?? { top: 0 }
+  },
   routes: [
     {
       path: '/',
@@ -64,5 +70,14 @@ const router = createRouter({
     },
   ],
 })
+
+router.beforeEach((_to, from) => {
+  previousRoute = from
+})
+
+/** 上一个已完成导航的来源路由。 */
+export function getPreviousRoute(): RouteLocationNormalized | null {
+  return previousRoute
+}
 
 export default router
