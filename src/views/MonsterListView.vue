@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onActivated } from 'vue'
 
 import { getMonsterList } from '../api/monster'
 import FilterPanel from '../components/FilterPanel.vue'
@@ -7,7 +7,10 @@ import FilterToggleButton from '../components/FilterToggleButton.vue'
 import SearchInput from '../components/SearchInput.vue'
 import { useResourceList } from '../composables/useResourceList'
 import ListLayout from '../layouts/ListLayout.vue'
+import { getPreviousRoute } from '../router'
 import type { FilterGroup, ListCardItem, MonsterBrief, MonsterListParams } from '../types'
+
+defineOptions({ name: 'MonsterListView' })
 import { monsterTypeOptions } from '../utils/filterOptions'
 import { getMonsterIcon } from '../utils/monsterImage'
 
@@ -23,6 +26,7 @@ const {
   retry,
   handleSearchEnter,
   handleSelectionUpdate,
+  reset,
 } = useResourceList<MonsterBrief, MonsterListParams>({
   fetch: getMonsterList,
   buildParams: ({ name, selection: selected }) => ({
@@ -44,6 +48,22 @@ const cardItems = computed<ListCardItem[]>(() =>
     to: monster.id ? `/monsters/${monster.id}` : undefined,
   })),
 )
+
+let firstActivation = true
+
+onActivated(() => {
+  filtersOpen.value = false
+
+  if (firstActivation) {
+    firstActivation = false
+    return
+  }
+
+  const from = getPreviousRoute()
+  const fromDetail = typeof from?.name === 'string' && from.name.endsWith('-detail')
+
+  if (!fromDetail) reset()
+})
 </script>
 
 <template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onActivated } from 'vue'
 
 import { getAvatarList } from '../api/avatar'
 import FilterPanel from '../components/FilterPanel.vue'
@@ -7,7 +7,10 @@ import FilterToggleButton from '../components/FilterToggleButton.vue'
 import SearchInput from '../components/SearchInput.vue'
 import { useResourceList } from '../composables/useResourceList'
 import ListLayout from '../layouts/ListLayout.vue'
+import { getPreviousRoute } from '../router'
 import type { AvatarBrief, AvatarListParams, FilterGroup, ListCardItem } from '../types'
+
+defineOptions({ name: 'AvatarListView' })
 import { getAvatarIcon, getGachaImage } from '../utils/avatarImage'
 import { elementOptions, qualityOptions, weaponOptions } from '../utils/filterOptions'
 
@@ -44,6 +47,7 @@ const {
   retry,
   handleSearchEnter,
   handleSelectionUpdate,
+  reset,
 } = useResourceList<AvatarBrief, AvatarListParams>({
   fetch: getAvatarList,
   buildParams: ({ name, selection: selected }) => ({
@@ -66,6 +70,22 @@ const cardItems = computed<ListCardItem[]>(() =>
     to: avatar.id ? `/avatars/${avatar.id}` : undefined,
   })),
 )
+
+let firstActivation = true
+
+onActivated(() => {
+  filtersOpen.value = false
+
+  if (firstActivation) {
+    firstActivation = false
+    return
+  }
+
+  const from = getPreviousRoute()
+  const fromDetail = typeof from?.name === 'string' && from.name.endsWith('-detail')
+
+  if (!fromDetail) reset()
+})
 </script>
 
 <template>
