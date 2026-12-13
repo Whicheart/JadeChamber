@@ -26,7 +26,21 @@ const navGroups: NavGroup[] = [
       { label: '伤害公式', to: '/damage-formula' },
     ],
   },
+  {
+    name: '个人数据',
+    items: [
+      { label: '账号总览', to: '/account' },
+      { label: '角色练度', to: '/account/characters' },
+      { label: '圣遗物背包', to: '/account/artifacts' },
+    ],
+  },
 ]
+
+function isActive(to: string): boolean {
+  if (to === '/account') return route.path === '/account'
+
+  return route.path === to || route.path.startsWith(`${to}/`)
+}
 
 watch(
   () => route.fullPath,
@@ -57,7 +71,7 @@ function closeDrawer() {
             :key="item.to"
             :to="item.to"
             class="main-layout__link"
-            active-class="is-active"
+            :class="{ 'is-active': isActive(item.to) }"
             @click="closeDrawer"
           >
             {{ item.label }}
