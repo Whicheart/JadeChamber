@@ -73,3 +73,53 @@ export async function fetchList<T>(
 
   return data.data ?? []
 }
+
+let csrfToken: string | null = null
+
+/** 记录或清除写操作使用的 CSRF 令牌。 */
+export function setCsrfToken(token: string | null): void {
+  csrfToken = token
+}
+
+/** 请求单个对象：统一校验业务码，返回 data。 */
+export async function fetchData<T>(path: string, errorMessage: string): Promise<T> {
+  const { data } = await http.get<ApiResult<T>>(path)
+
+  if (data.code !== 200) {
+    throw new ApiError(data.msg ?? errorMessage, {
+      status: data.code,
+      method: 'GET',
+      url: path,
+    })
+  }
+
+  if (data.data === undefined || data.data === null) {
+    throw new ApiError(errorMessage, { status: data.code, method: 'GET', url: path })
+  }
+
+  return data.data
+}
+
+/** 发送写请求：自动携带 CSRF 令牌，统一校验业务码。 */
+export async function mutate<T>(
+  method: 'post' | 'patch' | 'delete',
+  path: string,
+  body: unknown,
+  errorMessage: string,
+): Promise<T> {
+  const headers: Record<string, string> = {}
+
+  if (csrfToken) headers['X-CSRF-TOKEN'] = csrfToken
+
+  const { data } = await http.request<ApiResult<T>>({ method, url: path, data: body, headers })
+
+  if (data.code !== 200) {
+    throw new ApiError(data.msg ?? errorMessage, {
+      status: data.code,
+      method: method.toUpperCase(),
+      url: path,
+    })
+  }
+
+  return data.data as T
+}
