@@ -1,8 +1,8 @@
 ## 未使用
 
-| 接口/对象                                                  | 备注 |
-| ---------------------------------------------------------- | ---- |
-| `GET /api/avatar/{id}/outfits`（`AvatarOutfitResponse`）   | 4    |
+| 接口/对象                                                | 备注 |
+| -------------------------------------------------------- | ---- |
+| `GET /api/avatar/{id}/outfits`（`AvatarOutfitResponse`） | 4    |
 
 ## 部分使用
 
@@ -18,11 +18,26 @@
 | `GET /api/weapon/{id}/base-info`（`WeaponBaseInfoResponse`）           | `id`                                                                                                   |                                                                      |
 | `GET /api/reliquary/list`（`RelicSetBrief`）                           | `setId`, `maxRankLevel`                                                                                | `maxRankLevel`要用在品质底图（**优先**）                             |
 | `GET /api/reliquary/{id}/base-info`（`ReliquaryBaseInfoResponse`）     | `setId`                                                                                                |                                                                      |
-| `GET /api/monster/{id}/base-info`（`MonsterBaseInfoResponse`）         | `id`                                                                                                   | 3                                                                    |
+| `GET /api/monster/{id}/base-info`（`MonsterBaseInfoResponse`）         | `id`                                                                                                   |                                                                      |
 | `GET /api/monster/list`（`MonsterBrief`）                              | `type`                                                                                                 |                                                                      |
+| `GET /api/me/bindings/{bindingId}/characters/{avatarId}`（`CharacterPanelResponse`） | `avatarId`, `artifacts[].characterId`, `artifacts[].characterName`                                     |                                                                      |
+| `GET /api/me/bindings/{bindingId}/artifacts`（`ArtifactBackpackResponse`） | `artifacts[].characterId`                                                                              |                                                                      |
 
 ## 已使用
 
-| 接口/对象                                                     | 备注 |
-| ------------------------------------------------------------- | ---- |
-| `GET /api/reliquary/prop-rank`（`ReliquaryPropRankResponse`） |      |
+| 接口/对象                                                                       | 备注 |
+| ------------------------------------------------------------------------------- | ---- |
+| `GET /api/reliquary/prop-rank`（`ReliquaryPropRankResponse`）                   |      |
+| `POST /api/session/bind`（`SessionResponse`）                                   |      |
+| `POST /api/session/sync`（`SessionResponse`）                                   |      |
+| `GET /api/me`（`AccountResponse`）                                              |      |
+| `GET /api/me/csrf-token`（`CsrfTokenResponse`）                                 |      |
+| `GET /api/me/sync-code`（`SyncCodeResponse`）                                   |      |
+| `POST /api/me/sync-code`（`SyncCodeResponse`）                                  |      |
+| `POST /api/me/bindings`（`BindingResponse`）                                    |      |
+| `POST /api/me/bindings/{bindingId}/refresh`（`PlayerOverviewResponse`）         |      |
+| `PATCH /api/me/bindings/{bindingId}/primary`（`ResultVoid`）                    |      |
+| `DELETE /api/me/bindings/{bindingId}`（`ResultVoid`）                           |      |
+| `GET /api/me/bindings/{bindingId}/overview`（`PlayerOverviewResponse`）         |      |
+| `GET /api/me/bindings/{bindingId}/characters`（`CharacterListResponse`）        |      |
+| `DELETE /api/me`（`ResultVoid`）                                                |      |
