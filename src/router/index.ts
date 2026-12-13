@@ -62,6 +62,47 @@ const router = createRouter({
           component: () => import('../views/DamageFormulaView.vue'),
         },
         {
+          path: 'account',
+          component: () => import('../layouts/AccountLayout.vue'),
+          children: [
+            {
+              path: '',
+              name: 'account-overview',
+              component: () => import('../views/account/AccountOverviewView.vue'),
+            },
+            {
+              path: 'characters',
+              name: 'account-characters',
+              component: () => import('../views/account/CharacterListView.vue'),
+            },
+            {
+              path: 'characters/:avatarId',
+              name: 'account-character-panel',
+              component: () => import('../views/account/CharacterPanelView.vue'),
+            },
+            {
+              path: 'artifacts',
+              name: 'account-artifacts',
+              component: () => import('../views/account/ArtifactBackpackView.vue'),
+            },
+            {
+              path: 'settings',
+              name: 'account-settings',
+              component: () => import('../views/account/AccountSettingsView.vue'),
+            },
+          ],
+        },
+        {
+          path: 'account/bind',
+          name: 'account-bind',
+          component: () => import('../views/account/BindUidView.vue'),
+        },
+        {
+          path: 'account/sync',
+          name: 'account-sync',
+          component: () => import('../views/account/SyncAccountView.vue'),
+        },
+        {
           path: ':pathMatch(.*)*',
           name: 'not-found',
           component: () => import('../views/NotFoundView.vue'),
