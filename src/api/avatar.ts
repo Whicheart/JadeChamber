@@ -5,6 +5,7 @@ import type {
   AvatarBrief,
   AvatarConstellationResponse,
   AvatarListParams,
+  AvatarOutfitResponse,
   AvatarSkillResponse,
   AvatarStoryResponse,
   AvatarVoiceResponse,
@@ -36,6 +37,26 @@ function toQueryParams(params: AvatarListParams): Record<string, string> {
  */
 export async function getAvatarList(params: AvatarListParams = {}): Promise<AvatarBrief[]> {
   return fetchList<AvatarBrief>(AVATAR_LIST_PATH, toQueryParams(params), '获取角色列表失败')
+}
+
+/** 获取角色衣装信息。依据 GET /avatar/{id}/outfits。 */
+export async function getAvatarOutfits(id: number): Promise<AvatarOutfitResponse> {
+  const url = `${AVATAR_DETAIL_PATH}/${id}/outfits`
+  const { data } = await http.get<ApiResult<AvatarOutfitResponse>>(url)
+
+  if (data.code !== 200) {
+    throw new ApiError(data.msg ?? '获取角色衣装失败', {
+      status: data.code,
+      method: 'GET',
+      url,
+    })
+  }
+
+  if (!data.data) {
+    throw new ApiError('角色衣装不存在', { status: data.code, method: 'GET', url })
+  }
+
+  return data.data
 }
 
 /** 获取角色基础信息。依据 GET /avatar/{id}/base-info。 */

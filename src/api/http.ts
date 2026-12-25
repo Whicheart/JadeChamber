@@ -1,4 +1,5 @@
 import axios from 'axios'
+import type { AxiosRequestConfig } from 'axios'
 
 import type { ApiResult } from '../types'
 
@@ -36,6 +37,22 @@ export const http = axios.create({
   timeout: REQUEST_TIMEOUT_MS,
 })
 
+type UnauthorizedHandler = (token: string) => void
+
+let unauthorizedHandler: UnauthorizedHandler | null = null
+
+/** 注册设备会话失效处理，传入本次请求使用的设备令牌。 */
+export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
+  unauthorizedHandler = handler
+}
+
+function serverMessage(data: unknown): string | undefined {
+  if (typeof data !== 'object' || data === null) return undefined
+
+  const message = (data as { msg?: unknown }).msg
+  return typeof message === 'string' && message.trim() ? message : undefined
+}
+
 http.interceptors.response.use(
   (response) => response,
   (error: unknown) => {
@@ -47,9 +64,10 @@ http.interceptors.response.use(
     const method = error.config?.method?.toUpperCase()
     const url = error.config?.url
     const target = [status, method, url].filter((part) => part !== undefined).join(' ')
-    const message = target
+    const fallback = target
       ? `请求失败（${target}）：${error.message}`
       : `请求失败：${error.message}`
+    const message = serverMessage(error.response?.data) ?? fallback
 
     return Promise.reject(new ApiError(message, { status, method, url, originalError: error }))
   },
@@ -74,52 +92,86 @@ export async function fetchList<T>(
   return data.data ?? []
 }
 
-let csrfToken: string | null = null
-
-/** 记录或清除写操作使用的 CSRF 令牌。 */
-export function setCsrfToken(token: string | null): void {
-  csrfToken = token
+interface ApiRequestOptions {
+  method: 'get' | 'post' | 'delete' | 'patch'
+  path: string
+  errorMessage: string
+  token?: string
+  body?: unknown
+  params?: Record<string, string>
 }
 
-/** 请求单个对象：统一校验业务码，返回 data。 */
-export async function fetchData<T>(path: string, errorMessage: string): Promise<T> {
-  const { data } = await http.get<ApiResult<T>>(path)
-
-  if (data.code !== 200) {
-    throw new ApiError(data.msg ?? errorMessage, {
-      status: data.code,
-      method: 'GET',
-      url: path,
-    })
+async function requestApi<T>(options: ApiRequestOptions): Promise<T | null> {
+  const config: AxiosRequestConfig = {
+    method: options.method,
+    url: options.path,
+    data: options.body,
+    params: options.params,
   }
 
-  if (data.data === undefined || data.data === null) {
-    throw new ApiError(errorMessage, { status: data.code, method: 'GET', url: path })
+  if (options.token) {
+    config.headers = { Authorization: `Bearer ${options.token}` }
   }
 
-  return data.data
+  try {
+    const { data } = await http.request<ApiResult<T>>(config)
+
+    if (data.code !== 200) {
+      throw new ApiError(data.msg ?? options.errorMessage, {
+        status: data.code,
+        method: options.method.toUpperCase(),
+        url: options.path,
+      })
+    }
+
+    return data.data ?? null
+  } catch (error) {
+    if (options.token && error instanceof ApiError && error.status === 401) {
+      unauthorizedHandler?.(options.token)
+    }
+
+    throw error
+  }
 }
 
-/** 发送写请求：自动携带 CSRF 令牌，统一校验业务码。 */
-export async function mutate<T>(
-  method: 'post' | 'patch' | 'delete',
+/** 公开接口发送 POST 并返回 data 对象。 */
+export async function postPublicData<T>(
   path: string,
   body: unknown,
   errorMessage: string,
 ): Promise<T> {
-  const headers: Record<string, string> = {}
+  const result = await requestApi<T>({ method: 'post', path, body, errorMessage })
 
-  if (csrfToken) headers['X-CSRF-TOKEN'] = csrfToken
-
-  const { data } = await http.request<ApiResult<T>>({ method, url: path, data: body, headers })
-
-  if (data.code !== 200) {
-    throw new ApiError(data.msg ?? errorMessage, {
-      status: data.code,
-      method: method.toUpperCase(),
-      url: path,
-    })
+  if (result === null) {
+    throw new ApiError(errorMessage, { status: 500, method: 'POST', url: path })
   }
 
-  return data.data as T
+  return result
+}
+
+/** 携带设备会话令牌的 GET 请求，返回 data 对象。 */
+export async function fetchAuthData<T>(
+  token: string,
+  path: string,
+  errorMessage: string,
+  params?: Record<string, string>,
+): Promise<T> {
+  const result = await requestApi<T>({ method: 'get', token, path, params, errorMessage })
+
+  if (result === null) {
+    throw new ApiError(errorMessage, { status: 500, method: 'GET', url: path })
+  }
+
+  return result
+}
+
+/** 携带设备会话令牌的写请求，返回 data（无业务数据时为 null）。 */
+export function sendAuthData<T>(
+  method: 'post' | 'delete' | 'patch',
+  token: string,
+  path: string,
+  body: unknown,
+  errorMessage: string,
+): Promise<T | null> {
+  return requestApi<T>({ method, token, path, body, errorMessage })
 }

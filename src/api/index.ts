@@ -1,1 +1,1 @@
-export { ApiError, fetchData, fetchList, http, mutate, setCsrfToken } from './http'
+export { ApiError, fetchList, http } from './http'
