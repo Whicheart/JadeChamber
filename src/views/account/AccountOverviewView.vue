@@ -1,41 +1,235 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { getOverview } from '../../api/account'
-import { useAccountStore } from '../../stores/account'
-import type { PlayerOverview } from '../../types'
+import { getAvatarList, getAvatarOutfits } from '../../api/avatar'
+import CharacterCard from '../../components/CharacterCard.vue'
+import { isUnboundUidError, useAccountStore } from '../../stores/account'
+import type { AccountOverviewResponse, AvatarBrief, CharacterBrief, Outfit } from '../../types'
 import {
-  formatDateTime,
-  formatNextRefresh,
-  formatStatus,
-  isRefreshReady,
+  displayValue,
+  formatAbyssProgress,
+  formatFriendshipCount,
+  formatRegion,
+  formatSignature,
+  formatStygianProgress,
+  formatTheaterProgress,
 } from '../../utils/accountFormat'
+import {
+  getCharacterCircleIcon,
+  getNameCardInfo,
+  getProfilePictureIcon,
+} from '../../utils/accountImage'
+
+interface ShowcaseCharacter extends CharacterBrief {
+  description?: string
+}
+
+interface ShowcaseNameCard {
+  key: string
+  name: string
+  imageUrl?: string
+}
 
 const store = useAccountStore()
 
-const overview = ref<PlayerOverview | null>(null)
+const overview = ref<AccountOverviewResponse | null>(null)
 const loading = ref(false)
-const refreshing = ref(false)
 const error = ref<string | null>(null)
-const now = ref(Date.now())
+const avatarMap = ref<Record<number, AvatarBrief>>({})
+const outfitMap = ref<Record<number, Outfit[]>>({})
+const profileIconBroken = ref(false)
+const nameCardBroken = ref(false)
+const brokenNameCards = ref<Record<string, boolean>>({})
 
-let timer: ReturnType<typeof setInterval> | undefined
+let requestSeq = 0
+const pendingOutfits = new Set<number>()
 
-const binding = computed(() => store.primaryBinding)
-const statusText = computed(() => formatStatus(overview.value?.status ?? binding.value?.status))
-const refreshReady = computed(() =>
-  isRefreshReady(overview.value?.nextRefreshAt ?? binding.value?.nextRefreshAt, now.value),
+const playerInfo = computed(() => overview.value?.playerInfo ?? null)
+const profilePicture = computed(() => playerInfo.value?.profilePicture ?? null)
+const profileDataAvailable = computed(
+  () => Boolean(playerInfo.value) && overview.value?.profileUnavailable !== true,
 )
-const nextRefreshText = computed(() =>
-  formatNextRefresh(overview.value?.nextRefreshAt ?? binding.value?.nextRefreshAt, now.value),
-)
+
+function findOutfit(avatarId: number, costumeId: number): Outfit | undefined {
+  return outfitMap.value[avatarId]?.find((outfit) => outfit.id === costumeId)
+}
+
+const profileIconUrl = computed(() => {
+  const picture = profilePicture.value
+  if (!picture) return undefined
+
+  if (typeof picture.avatarId === 'number') {
+    if (typeof picture.costumeId === 'number') {
+      const outfit = findOutfit(picture.avatarId, picture.costumeId)
+      const cardName = outfit?.costumeCardName ?? outfit?.avatarCardName
+      if (cardName) return getCharacterCircleIcon(cardName)
+    }
+
+    return getCharacterCircleIcon(avatarMap.value[picture.avatarId]?.iconName)
+  }
+
+  if (typeof picture.id === 'number') {
+    const mappedIcon = getProfilePictureIcon(picture.id)
+    if (mappedIcon) return mappedIcon
+
+    return getCharacterCircleIcon(avatarMap.value[picture.id]?.iconName)
+  }
+
+  return undefined
+})
+
+const profileInitial = computed(() => playerInfo.value?.nickname?.trim().slice(0, 1) || '旅')
+
+const nameCardId = computed(() => {
+  const info = playerInfo.value
+  if (!info) return undefined
+
+  return info.nameCardId ?? info.namecardId
+})
+
+const nameCard = computed(() => getNameCardInfo(nameCardId.value))
+
+const showcaseCharacters = computed<ShowcaseCharacter[]>(() => {
+  const result: ShowcaseCharacter[] = []
+
+  for (const item of playerInfo.value?.showAvatarInfoList ?? []) {
+    if (typeof item.avatarId !== 'number') continue
+
+    const avatar = avatarMap.value[item.avatarId]
+    let iconName = avatar?.iconName ?? null
+    let description: string | undefined
+
+    if (typeof item.costumeId === 'number') {
+      const outfit = findOutfit(item.avatarId, item.costumeId)
+      const cardName = outfit?.costumeCardName ?? outfit?.avatarCardName
+      if (cardName) iconName = cardName
+      if (outfit && !outfit.isDefault) description = outfit.name ?? undefined
+    }
+
+    result.push({
+      avatarId: item.avatarId,
+      name: avatar?.name ?? '未知角色',
+      iconName,
+      level: typeof item.level === 'number' ? item.level : null,
+      description,
+    })
+  }
+
+  return result
+})
+
+const showcaseNameCards = computed<ShowcaseNameCard[]>(() => {
+  const ids = playerInfo.value?.showNameCardIdList ?? []
+
+  return ids
+    .filter((id): id is number => typeof id === 'number' && Number.isFinite(id))
+    .map((id, index) => {
+      const info = getNameCardInfo(id)
+
+      return {
+        key: `${id}-${index}`,
+        name: info?.name ?? '未收录名片',
+        imageUrl: info?.imageUrl,
+      }
+    })
+})
+
+const infoItems = computed(() => {
+  const info = playerInfo.value
+  if (!info) return []
+
+  return [
+    { label: '冒险等阶', value: displayValue(info.level) },
+    { label: '世界等级', value: displayValue(info.worldLevel) },
+    { label: '成就完成数', value: displayValue(info.finishAchievementNum) },
+    {
+      label: '满好感角色数',
+      value: formatFriendshipCount(info.maxFriendshipCount ?? info.fetterCount),
+    },
+    {
+      label: '深境螺旋',
+      value: formatAbyssProgress(info.towerFloorIndex, info.towerLevelIndex, info.towerStarIndex),
+    },
+    {
+      label: '幻想真境剧诗',
+      value: formatTheaterProgress(info.theaterActIndex, info.theaterStarIndex),
+    },
+    {
+      label: '幽境危战',
+      value: formatStygianProgress(info.stygianIndex, info.stygianSeconds, info.stygianScore),
+    },
+  ]
+})
+
+function collectOutfitIds(result: AccountOverviewResponse): number[] {
+  const ids = new Set<number>()
+  const info = result.playerInfo
+  if (!info) return []
+
+  const picture = info.profilePicture
+  if (picture && typeof picture.avatarId === 'number' && typeof picture.costumeId === 'number') {
+    ids.add(picture.avatarId)
+  }
+
+  for (const item of info.showAvatarInfoList ?? []) {
+    if (typeof item.avatarId === 'number' && typeof item.costumeId === 'number') {
+      ids.add(item.avatarId)
+    }
+  }
+
+  return [...ids]
+}
+
+function loadOutfits(ids: number[]): void {
+  for (const id of ids) {
+    if (!Number.isInteger(id) || id <= 0) continue
+    if (outfitMap.value[id] || pendingOutfits.has(id)) continue
+
+    pendingOutfits.add(id)
+    getAvatarOutfits(id)
+      .then((result) => {
+        outfitMap.value = { ...outfitMap.value, [id]: result.outfits ?? [] }
+      })
+      .catch((err: unknown) => {
+        console.error(`获取角色（${id}）衣装信息失败`, err)
+        outfitMap.value = { ...outfitMap.value, [id]: [] }
+      })
+      .finally(() => {
+        pendingOutfits.delete(id)
+      })
+  }
+}
+
+async function loadAvatarCatalog(): Promise<void> {
+  try {
+    const list = await getAvatarList()
+    const map: Record<number, AvatarBrief> = {}
+
+    for (const item of list) {
+      if (typeof item.id === 'number') map[item.id] = item
+    }
+
+    avatarMap.value = map
+  } catch (err) {
+    console.error('获取角色列表失败', err)
+  }
+}
+
+function markNameCardBroken(key: string): void {
+  brokenNameCards.value = { ...brokenNameCards.value, [key]: true }
+}
 
 async function load() {
-  const id = binding.value?.id
+  const token = store.token
+  const uid = store.currentUid
+  const seq = ++requestSeq
 
-  if (!id) {
+  if (!token || uid === null) {
     overview.value = null
+    loading.value = false
+    error.value = null
     return
   }
 
@@ -43,60 +237,58 @@ async function load() {
   error.value = null
 
   try {
-    overview.value = await getOverview(id)
+    const result = await getOverview(token, uid)
+    if (seq !== requestSeq) return
+
+    overview.value = result
+    profileIconBroken.value = false
+    nameCardBroken.value = false
+    brokenNameCards.value = {}
+    loadOutfits(collectOutfitIds(result))
   } catch (err) {
-    error.value = err instanceof Error ? err.message : '加载账号总览失败'
+    if (seq !== requestSeq) return
+
+    overview.value = null
+    error.value = err instanceof Error ? err.message : '获取账号总览失败'
+
+    if (isUnboundUidError(err)) {
+      try {
+        await store.syncAccountSummary()
+      } catch (syncErr) {
+        error.value = syncErr instanceof Error ? syncErr.message : '刷新账号信息失败'
+      }
+    }
   } finally {
-    loading.value = false
+    if (seq === requestSeq) loading.value = false
   }
 }
 
-async function refresh() {
-  refreshing.value = true
-  error.value = null
-
-  try {
-    overview.value = await store.refresh()
-  } catch (err) {
-    error.value = err instanceof Error ? err.message : '刷新数据失败'
-  } finally {
-    refreshing.value = false
-  }
-}
-
-async function switchBinding(event: Event) {
-  const id = (event.target as HTMLSelectElement).value
-
-  if (!id || id === store.primaryBindingId) return
-
-  try {
-    await store.setPrimary(id)
-  } catch (err) {
-    error.value = err instanceof Error ? err.message : '切换 UID 失败'
-  }
-}
-
-onMounted(() => {
-  void load()
-  timer = setInterval(() => {
-    now.value = Date.now()
-  }, 1000)
-})
-
-onBeforeUnmount(() => {
-  if (timer) clearInterval(timer)
+watch(profileIconUrl, () => {
+  profileIconBroken.value = false
 })
 
 watch(
-  () => store.primaryBindingId,
+  () => nameCard.value?.imageUrl,
+  () => {
+    nameCardBroken.value = false
+  },
+)
+
+onMounted(() => {
+  void loadAvatarCatalog()
+})
+
+watch(
+  () => store.dataKey,
   () => void load(),
+  { immediate: true },
 )
 </script>
 
 <template>
   <section class="overview">
-    <div v-if="store.bindings.length === 0" class="overview__empty">
-      <p>当前账号还没有绑定 UID。</p>
+    <div v-if="store.currentUid === null" class="overview__empty">
+      <p>当前账号还没有可查看的 UID。</p>
       <RouterLink class="overview__link" to="/account/bind?redirect=/account">绑定 UID</RouterLink>
     </div>
 
@@ -104,80 +296,113 @@ watch(
 
     <p v-else-if="error" class="overview__state overview__state--error">{{ error }}</p>
 
-    <template v-else>
-      <header class="overview__header">
-        <div>
-          <h2 class="overview__name">
-            {{ overview?.nickname ?? binding?.nickname ?? '未知玩家' }}
-          </h2>
-          <p class="overview__meta">
-            UID {{ overview?.uid ?? binding?.uid ?? '—' }} ·
-            {{ overview?.server ?? binding?.server ?? '—' }}
-          </p>
+    <template v-else-if="overview">
+      <section class="overview__block">
+        <h2 class="overview__title">玩家资料</h2>
+
+        <p v-if="overview.profileUnavailable === true" class="overview__notice">
+          该玩家暂未公开详细资料。
+        </p>
+        <p v-else-if="!playerInfo" class="overview__state overview__state--left">
+          暂无玩家资料，可点击顶部“刷新当前 UID”获取。
+        </p>
+
+        <div v-if="profileDataAvailable" class="overview__hero">
+          <img
+            v-if="nameCard?.imageUrl && !nameCardBroken"
+            class="overview__hero-bg"
+            :src="nameCard.imageUrl"
+            alt=""
+            @error="nameCardBroken = true"
+          />
+          <div class="overview__hero-mask"></div>
+          <div class="overview__hero-content">
+            <span class="overview__avatar-frame">
+              <img
+                v-if="profileIconUrl && !profileIconBroken"
+                class="overview__avatar"
+                :src="profileIconUrl"
+                alt=""
+                @error="profileIconBroken = true"
+              />
+              <span v-else class="overview__avatar overview__avatar--placeholder">
+                {{ profileInitial }}
+              </span>
+            </span>
+            <div class="overview__hero-text">
+              <div class="overview__hero-heading">
+                <h3 class="overview__nickname">{{ displayValue(playerInfo?.nickname) }}</h3>
+                <span v-if="store.currentUid !== null" class="overview__uid">
+                  UID {{ store.currentUid }}
+                </span>
+              </div>
+              <p class="overview__signature">{{ formatSignature(playerInfo?.signature) }}</p>
+              <p v-if="nameCard" class="overview__namecard-label">名片 · {{ nameCard.name }}</p>
+            </div>
+          </div>
         </div>
 
-        <select
-          v-if="store.bindings.length > 1"
-          class="overview__select"
-          :value="store.primaryBindingId ?? ''"
-          @change="switchBinding"
-        >
-          <option v-for="item in store.bindings" :key="item.id" :value="item.id">
-            {{ item.uid }}（{{ item.nickname ?? '未命名' }}）
-          </option>
-        </select>
-      </header>
+        <dl class="overview__info">
+          <div class="overview__info-item">
+            <dt>服务器</dt>
+            <dd>{{ formatRegion(overview.region) }}</dd>
+          </div>
+          <template v-if="profileDataAvailable">
+            <div v-for="item in infoItems" :key="item.label" class="overview__info-item">
+              <dt>{{ item.label }}</dt>
+              <dd>{{ item.value }}</dd>
+            </div>
+          </template>
+        </dl>
+      </section>
 
-      <p v-if="statusText" class="overview__notice">{{ statusText }}</p>
+      <template v-if="profileDataAvailable">
+        <section class="overview__block">
+          <h2 class="overview__title">角色展示</h2>
+          <div v-if="showcaseCharacters.length" class="overview__showcase">
+            <CharacterCard
+              v-for="character in showcaseCharacters"
+              :key="character.avatarId"
+              :character="character"
+              :description="character.description"
+              :to="`/account/characters/${character.avatarId}`"
+            />
+          </div>
+          <p v-else class="overview__state overview__state--left">暂未展示角色。</p>
+        </section>
 
-      <dl class="overview__info">
-        <div class="overview__info-item">
-          <dt>冒险等阶</dt>
-          <dd>{{ overview?.level ?? binding?.level ?? '—' }}</dd>
-        </div>
-        <div class="overview__info-item">
-          <dt>世界等级</dt>
-          <dd>{{ overview?.worldLevel ?? '—' }}</dd>
-        </div>
-        <div class="overview__info-item">
-          <dt>展示柜</dt>
-          <dd>{{ overview?.showcaseOpen ? '已公开' : '未公开' }}</dd>
-        </div>
-        <div class="overview__info-item">
-          <dt>展示角色</dt>
-          <dd>{{ overview?.characterCount ?? binding?.characterCount ?? '—' }}</dd>
-        </div>
-        <div class="overview__info-item">
-          <dt>最近更新</dt>
-          <dd>{{ formatDateTime(overview?.lastFetchedAt ?? binding?.lastFetchedAt) }}</dd>
-        </div>
-        <div class="overview__info-item">
-          <dt>签名</dt>
-          <dd>{{ overview?.signature || '—' }}</dd>
-        </div>
-      </dl>
-
-      <div class="overview__actions">
-        <button
-          type="button"
-          class="overview__refresh"
-          :disabled="!refreshReady || refreshing"
-          @click="refresh"
-        >
-          {{ refreshing ? '刷新中…' : '刷新数据' }}
-        </button>
-        <span class="overview__hint">{{ nextRefreshText }}</span>
-        <RouterLink class="overview__settings" to="/account/settings">账号设置</RouterLink>
-      </div>
+        <section class="overview__block">
+          <h2 class="overview__title">名片展示</h2>
+          <div v-if="showcaseNameCards.length" class="overview__namecards">
+            <figure
+              v-for="card in showcaseNameCards"
+              :key="card.key"
+              class="overview__namecard-item"
+            >
+              <div class="overview__namecard-media">
+                <img
+                  v-if="card.imageUrl && !brokenNameCards[card.key]"
+                  class="overview__namecard-image"
+                  :src="card.imageUrl"
+                  alt=""
+                  loading="lazy"
+                  @error="markNameCardBroken(card.key)"
+                />
+                <span v-else class="overview__namecard-placeholder">名片</span>
+              </div>
+              <figcaption class="overview__namecard-name">{{ card.name }}</figcaption>
+            </figure>
+          </div>
+          <p v-else class="overview__state overview__state--left">暂未展示名片。</p>
+        </section>
+      </template>
 
       <div class="overview__entries">
         <RouterLink class="overview__entry" to="/account/characters">
           <span class="overview__entry-title">角色练度</span>
-          <span class="overview__entry-desc">查看展示柜角色的面板与配装</span>
         </RouterLink>
         <RouterLink class="overview__entry" to="/account/artifacts">
           <span class="overview__entry-title">圣遗物背包</span>
-          <span class="overview__entry-desc">按卡片查看已装备的圣遗物</span>
         </RouterLink>
       </div>
     </template>
@@ -215,6 +440,11 @@ watch(
   &:hover {
     background-color: $color-accent-strong;
   }
+
+  &:focus-visible {
+    outline: 2px solid $color-accent;
+    outline-offset: 2px;
+  }
 }
 
 .overview__state {
@@ -223,37 +453,28 @@ watch(
   text-align: center;
 }
 
+.overview__state--left {
+  padding: 0;
+  text-align: left;
+}
+
 .overview__state--error {
   color: $color-danger;
 }
 
-.overview__header {
+.overview__block {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
   gap: $space-3;
-}
-
-.overview__name {
-  color: $color-text-primary;
-  font-size: $font-size-xl;
-}
-
-.overview__meta {
-  color: $color-text-secondary;
-  font-size: $font-size-sm;
-}
-
-.overview__select {
-  height: 36px;
-  padding: 0 $space-3;
-  color: $color-text-primary;
-  font: inherit;
-  font-size: $font-size-sm;
+  padding: $space-4;
   background-color: $color-bg-raised;
   border: 1px solid $color-border;
-  border-radius: $radius-md;
+  border-radius: $radius-lg;
+}
+
+.overview__title {
+  color: $color-text-primary;
+  font-size: $font-size-base;
 }
 
 .overview__notice {
@@ -265,21 +486,128 @@ watch(
   border-radius: $radius-md;
 }
 
-.overview__info {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: $space-3;
-  margin: 0;
-  padding: $space-4;
-  background-color: $color-bg-raised;
+.overview__hero {
+  position: relative;
+  display: flex;
+  min-height: 176px;
+  overflow: hidden;
+  background: linear-gradient(135deg, rgba(211, 169, 92, 0.22), rgba(13, 21, 32, 0.92));
   border: 1px solid $color-border;
   border-radius: $radius-lg;
+}
+
+.overview__hero-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.overview__hero-mask {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(13, 21, 32, 0.95) 0%,
+    rgba(13, 21, 32, 0.72) 55%,
+    rgba(13, 21, 32, 0.35) 100%
+  );
+}
+
+.overview__hero-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: $space-4;
+  align-items: center;
+  width: 100%;
+  padding: $space-4;
+}
+
+.overview__avatar-frame {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 84px;
+  height: 84px;
+  overflow: hidden;
+  background-color: $color-bg-base;
+  border: 2px solid rgba(211, 169, 92, 0.55);
+  border-radius: $radius-full;
+}
+
+.overview__avatar {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.overview__avatar--placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: $color-accent;
+  font-size: $font-size-2xl;
+}
+
+.overview__hero-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: $space-2;
+  min-width: 0;
+}
+
+.overview__hero-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $space-2;
+  align-items: baseline;
+}
+
+.overview__nickname {
+  color: $color-text-primary;
+  font-size: $font-size-2xl;
+  overflow-wrap: anywhere;
+}
+
+.overview__uid {
+  color: $color-text-secondary;
+  font-size: $font-size-xs;
+}
+
+.overview__signature {
+  margin: 0;
+  color: $color-text-secondary;
+  font-size: $font-size-sm;
+  line-height: var(--line-height-base);
+  overflow-wrap: anywhere;
+}
+
+.overview__namecard-label {
+  margin: 0;
+  color: $color-accent;
+  font-size: $font-size-xs;
+  overflow-wrap: anywhere;
+}
+
+.overview__info {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: $space-3;
+  margin: 0;
 }
 
 .overview__info-item {
   display: flex;
   flex-direction: column;
   gap: $space-1;
+  min-width: 0;
 
   dt {
     color: $color-text-muted;
@@ -294,46 +622,54 @@ watch(
   }
 }
 
-.overview__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+.overview__showcase {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   gap: $space-3;
 }
 
-.overview__refresh {
-  padding: $space-2 $space-5;
-  color: $color-bg-base;
+.overview__namecards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: $space-3;
+}
+
+.overview__namecard-item {
+  display: flex;
+  flex-direction: column;
+  gap: $space-2;
+  min-width: 0;
+  margin: 0;
+}
+
+.overview__namecard-media {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 16 / 7;
+  overflow: hidden;
+  background: linear-gradient(135deg, rgba(211, 169, 92, 0.2), rgba(13, 21, 32, 0.9));
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+}
+
+.overview__namecard-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.overview__namecard-placeholder {
+  color: $color-accent;
   font-size: $font-size-sm;
-  background-color: $color-accent;
-  border: none;
-  border-radius: $radius-full;
-  cursor: pointer;
-
-  &:disabled {
-    cursor: not-allowed;
-    opacity: 0.5;
-  }
-
-  &:focus-visible {
-    outline: 2px solid $color-accent;
-    outline-offset: 2px;
-  }
 }
 
-.overview__hint {
-  color: $color-text-muted;
-  font-size: $font-size-xs;
-}
-
-.overview__settings {
-  margin-left: auto;
+.overview__namecard-name {
+  overflow: hidden;
   color: $color-text-secondary;
-  font-size: $font-size-sm;
-
-  &:hover {
-    color: $color-accent;
-  }
+  font-size: $font-size-xs;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .overview__entries {
@@ -371,8 +707,9 @@ watch(
   font-size: $font-size-base;
 }
 
-.overview__entry-desc {
-  color: $color-text-muted;
-  font-size: $font-size-xs;
+@media (prefers-reduced-motion: reduce) {
+  .overview__entry {
+    transition: none;
+  }
 }
 </style>

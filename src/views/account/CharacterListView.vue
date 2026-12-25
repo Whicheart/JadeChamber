@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 
 import { getCharacters } from '../../api/character'
 import CharacterCard from '../../components/CharacterCard.vue'
-import { useAccountStore } from '../../stores/account'
+import { isUnboundUidError, useAccountStore } from '../../stores/account'
 import type { CharacterBrief } from '../../types'
-import { formatStatus } from '../../utils/accountFormat'
 
 const store = useAccountStore()
 
@@ -13,13 +12,17 @@ const characters = ref<CharacterBrief[]>([])
 const loading = ref(false)
 const error = ref<string | null>(null)
 
-const statusText = computed(() => formatStatus(store.primaryBinding?.status))
+let requestSeq = 0
 
 async function load() {
-  const bindingId = store.primaryBinding?.id
+  const token = store.token
+  const uid = store.currentUid
+  const seq = ++requestSeq
 
-  if (!bindingId) {
+  if (!token || uid === null) {
     characters.value = []
+    loading.value = false
+    error.value = null
     return
   }
 
@@ -27,18 +30,34 @@ async function load() {
   error.value = null
 
   try {
-    characters.value = await getCharacters(bindingId)
+    const result = await getCharacters(token, uid)
+    if (seq !== requestSeq) return
+
+    characters.value = result
   } catch (err) {
+    if (seq !== requestSeq) return
+
+    characters.value = []
     error.value = err instanceof Error ? err.message : '获取角色列表失败'
+
+    if (isUnboundUidError(err)) {
+      try {
+        await store.syncAccountSummary()
+      } catch (syncErr) {
+        error.value = syncErr instanceof Error ? syncErr.message : '刷新账号信息失败'
+      }
+    }
   } finally {
-    loading.value = false
+    if (seq === requestSeq) loading.value = false
   }
 }
 
-onMounted(() => void load())
+onMounted(() => {
+  void load()
+})
 
 watch(
-  () => store.primaryBindingId,
+  () => store.dataKey,
   () => void load(),
 )
 </script>
@@ -47,14 +66,18 @@ watch(
   <section class="character-list">
     <h2 class="character-list__title">角色练度</h2>
 
-    <p v-if="statusText" class="character-list__notice">{{ statusText }}</p>
+    <p v-if="store.currentUid === null" class="character-list__state">
+      当前账号还没有可查看的 UID，请先绑定 UID。
+    </p>
 
-    <p v-if="loading" class="character-list__state">加载中…</p>
+    <p v-else-if="loading" class="character-list__state">加载中…</p>
 
-    <p v-else-if="error" class="character-list__state character-list__state--error">{{ error }}</p>
+    <p v-else-if="error" class="character-list__state character-list__state--error">
+      {{ error }}
+    </p>
 
     <p v-else-if="characters.length === 0" class="character-list__state">
-      没有可展示的角色。展示柜未公开时，请在游戏中开启展示柜。
+      展示柜中暂无角色，可点击顶部“刷新当前 UID”获取最新数据。
     </p>
 
     <div v-else class="character-list__grid">
@@ -80,15 +103,6 @@ watch(
 .character-list__title {
   color: $color-text-primary;
   font-size: $font-size-lg;
-}
-
-.character-list__notice {
-  padding: $space-2 $space-3;
-  color: $color-warning;
-  font-size: $font-size-sm;
-  background-color: rgba(224, 182, 92, 0.1);
-  border: 1px solid rgba(224, 182, 92, 0.3);
-  border-radius: $radius-md;
 }
 
 .character-list__state {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 
 import { useAccountStore } from '../../stores/account'
@@ -9,9 +9,22 @@ const store = useAccountStore()
 
 const syncCode = ref('')
 const submitting = ref(false)
+const initializing = ref(true)
 const error = ref<string | null>(null)
 
+onMounted(async () => {
+  try {
+    await store.initialize()
+  } catch (err) {
+    error.value = err instanceof Error ? err.message : '加载本地账号失败'
+  } finally {
+    initializing.value = false
+  }
+})
+
 async function submit() {
+  if (initializing.value) return
+
   const code = syncCode.value.trim()
 
   if (!code) {
@@ -23,7 +36,7 @@ async function submit() {
   error.value = null
 
   try {
-    await store.sync(code)
+    await store.syncAccount(code)
     await router.push('/account')
   } catch (err) {
     error.value = err instanceof Error ? err.message : '同步账号失败'
@@ -37,10 +50,12 @@ async function submit() {
   <section class="sync-page">
     <h1 class="sync-page__title">同步账号</h1>
     <p class="sync-page__hint">
-      在新设备输入同步码，即可恢复账号与已绑定的 UID 列表。同步码可在账号设置中查看或重新生成。
+      输入同步码即可在当前设备加入对应账号，其他设备上的登录状态不受影响。同步码可在账号设置中查看或重新生成，输入时请保持原有大小写。
     </p>
 
-    <form class="sync-page__form" @submit.prevent="submit">
+    <p v-if="initializing" class="sync-page__status">正在加载账号信息…</p>
+
+    <form v-else class="sync-page__form" @submit.prevent="submit">
       <label class="sync-page__field">
         <span class="sync-page__label">同步码</span>
         <input
@@ -60,7 +75,7 @@ async function submit() {
     </form>
 
     <p class="sync-page__links">
-      <RouterLink to="/account/bind">绑定新的 UID</RouterLink>
+      <RouterLink to="/account/bind?mode=new">绑定新的账号</RouterLink>
       <span class="sync-page__divider">·</span>
       <RouterLink to="/account">返回个人数据</RouterLink>
     </p>
@@ -88,6 +103,11 @@ async function submit() {
   color: $color-text-secondary;
   font-size: $font-size-sm;
   line-height: var(--line-height-base);
+}
+
+.sync-page__status {
+  color: $color-text-secondary;
+  font-size: $font-size-sm;
 }
 
 .sync-page__form {
@@ -141,11 +161,16 @@ async function submit() {
   align-self: flex-start;
   padding: $space-2 $space-5;
   color: $color-bg-base;
+  font: inherit;
   font-size: $font-size-sm;
   background-color: $color-accent;
   border: none;
   border-radius: $radius-full;
   cursor: pointer;
+
+  &:hover {
+    background-color: $color-accent-strong;
+  }
 
   &:disabled {
     cursor: not-allowed;
@@ -167,6 +192,11 @@ async function submit() {
 
   a:hover {
     color: $color-accent;
+  }
+
+  a:focus-visible {
+    outline: 2px solid $color-accent;
+    outline-offset: 2px;
   }
 }
 

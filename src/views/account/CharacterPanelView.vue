@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { getCharacterPanel } from '../../api/character'
 import ArtifactCard from '../../components/ArtifactCard.vue'
 import StatList from '../../components/StatList.vue'
 import { useDetailBack } from '../../composables/useDetailBack'
-import { useAccountStore } from '../../stores/account'
+import { isUnboundUidError, useAccountStore } from '../../stores/account'
 import type { CharacterPanelResponse } from '../../types'
+import { formatPanelAttribute, formatPanelStat } from '../../utils/accountFormat'
 import { getCharacterIcon, getPanelWeaponIcon } from '../../utils/accountImage'
-import { formatStatValue } from '../../utils/accountFormat'
+import { formatRichText } from '../../utils/richText'
+import { getSkillIcon } from '../../utils/skillImage'
 
 const route = useRoute()
 const store = useAccountStore()
@@ -18,8 +20,9 @@ const { goBack } = useDetailBack('/account/characters')
 const panel = ref<CharacterPanelResponse | null>(null)
 const loading = ref(false)
 const error = ref<string | null>(null)
-const iconBroken = ref(false)
-const weaponIconBroken = ref(false)
+const brokenIcons = ref<Record<string, boolean>>({})
+
+let requestSeq = 0
 
 const avatarId = computed(() => {
   const raw = route.params.avatarId
@@ -27,13 +30,55 @@ const avatarId = computed(() => {
   return Number.isInteger(value) && value > 0 ? value : null
 })
 
-const iconUrl = computed(() => getCharacterIcon(panel.value?.icon))
-const weaponIconUrl = computed(() => getPanelWeaponIcon(panel.value?.weapon?.icon))
+const attributeItems = computed(() =>
+  (panel.value?.attributes ?? []).map((attribute) => ({
+    label: attribute.name || '未知属性',
+    value: formatPanelAttribute(attribute),
+  })),
+)
+
+const weaponStatItems = computed(() =>
+  (panel.value?.weapon?.stats ?? []).map((stat) => ({
+    label: stat.name || '未知属性',
+    value: formatPanelStat(stat),
+  })),
+)
+
+const weaponStars = computed(() => {
+  const rankLevel = panel.value?.weapon?.rankLevel
+  if (typeof rankLevel !== 'number' || !Number.isFinite(rankLevel)) return ''
+
+  const count = Math.min(Math.max(Math.trunc(rankLevel), 0), 5)
+  return count > 0 ? '★'.repeat(count) : ''
+})
+
+function isIconBroken(key: string): boolean {
+  return brokenIcons.value[key] === true
+}
+
+function markIconBroken(key: string): void {
+  brokenIcons.value = { ...brokenIcons.value, [key]: true }
+}
+
+function richText(value: string | null | undefined, fallback: string): string {
+  return value ? formatRichText(value) : fallback
+}
 
 async function load() {
-  const bindingId = store.primaryBinding?.id
+  const token = store.token
+  const uid = store.currentUid
+  const seq = ++requestSeq
 
-  if (!bindingId || !avatarId.value) {
+  if (!token || uid === null) {
+    panel.value = null
+    loading.value = false
+    error.value = null
+    return
+  }
+
+  if (!avatarId.value) {
+    panel.value = null
+    loading.value = false
     error.value = '角色参数无效'
     return
   }
@@ -42,17 +87,34 @@ async function load() {
   error.value = null
 
   try {
-    panel.value = await getCharacterPanel(bindingId, avatarId.value)
+    const result = await getCharacterPanel(token, uid, avatarId.value)
+    if (seq !== requestSeq) return
+
+    panel.value = result
+    brokenIcons.value = {}
   } catch (err) {
+    if (seq !== requestSeq) return
+
+    panel.value = null
     error.value = err instanceof Error ? err.message : '获取角色面板失败'
+
+    if (isUnboundUidError(err)) {
+      try {
+        await store.syncAccountSummary()
+      } catch (syncErr) {
+        error.value = syncErr instanceof Error ? syncErr.message : '刷新账号信息失败'
+      }
+    }
   } finally {
-    loading.value = false
+    if (seq === requestSeq) loading.value = false
   }
 }
 
-onMounted(() => void load())
-
-watch(avatarId, () => void load())
+watch(
+  () => store.dataKey,
+  () => void load(),
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -63,7 +125,11 @@ watch(avatarId, () => void load())
       </button>
     </header>
 
-    <p v-if="loading" class="character-panel__state">加载中…</p>
+    <p v-if="store.currentUid === null" class="character-panel__state">
+      当前账号还没有可查看的 UID，请先绑定 UID。
+    </p>
+
+    <p v-else-if="loading" class="character-panel__state">加载中…</p>
 
     <p v-else-if="error" class="character-panel__state character-panel__state--error">
       {{ error }}
@@ -73,39 +139,99 @@ watch(avatarId, () => void load())
       <div class="character-panel__hero">
         <span class="character-panel__media">
           <img
-            v-if="iconUrl && !iconBroken"
+            v-if="getCharacterIcon(panel.iconName) && !isIconBroken('character')"
             class="character-panel__image"
-            :src="iconUrl"
+            :src="getCharacterIcon(panel.iconName)"
             alt=""
-            @error="iconBroken = true"
+            @error="markIconBroken('character')"
           />
           <span v-else class="character-panel__placeholder">{{
-            panel.name?.slice(0, 1) ?? '?'
+            panel.name?.slice(0, 1) ?? '角'
           }}</span>
         </span>
 
         <div class="character-panel__summary">
           <h2 class="character-panel__name">{{ panel.name ?? '未知角色' }}</h2>
           <p class="character-panel__meta">
-            UID {{ panel.uid ?? '—' }} · 等级 {{ panel.level ?? '—' }} · 命座
-            {{ panel.constellation ?? 0 }}
+            {{ store.currentUid ?? '—' }} · {{ panel.level ?? '未提供' }}级 ·
+            {{ panel.constellationCount }}命 · {{ panel.friendshipLevel ?? '未提供' }}级好感
           </p>
-          <ul class="character-panel__talents">
-            <li
-              v-for="(talent, index) in panel.talents ?? []"
-              :key="`${talent.name}-${index}`"
-              class="character-panel__talent"
-            >
-              <span>{{ talent.name ?? '天赋' }}</span>
-              <span>Lv.{{ talent.level ?? '—' }}</span>
-            </li>
-          </ul>
         </div>
       </div>
 
       <section class="character-panel__section">
         <h3 class="character-panel__section-title">面板属性</h3>
-        <StatList :stats="panel.stats ?? []" />
+        <StatList :items="attributeItems" />
+      </section>
+
+      <section class="character-panel__section">
+        <h3 class="character-panel__section-title">战斗天赋</h3>
+        <p v-if="!panel.combatTalents.length" class="character-panel__empty">暂无战斗天赋数据</p>
+        <ul v-else class="character-panel__talents">
+          <li
+            v-for="talent in panel.combatTalents"
+            :key="talent.skillId"
+            class="character-panel__talent"
+          >
+            <span class="character-panel__icon">
+              <img
+                v-if="
+                  getSkillIcon(talent.iconName ?? undefined) &&
+                  !isIconBroken(`combat-${talent.skillId}`)
+                "
+                class="character-panel__icon-image"
+                :src="getSkillIcon(talent.iconName ?? undefined)"
+                alt=""
+                loading="lazy"
+                @error="markIconBroken(`combat-${talent.skillId}`)"
+              />
+              <span v-else class="character-panel__icon-placeholder">天</span>
+            </span>
+            <span class="character-panel__talent-name">{{ talent.name ?? '未知天赋' }}</span>
+            <span class="character-panel__talent-level">Lv.{{ talent.level }}</span>
+          </li>
+        </ul>
+      </section>
+
+      <section class="character-panel__section">
+        <h3 class="character-panel__section-title">命座</h3>
+        <p v-if="!panel.constellations.length" class="character-panel__empty">暂无已解锁命座</p>
+        <ul v-else class="character-panel__constellations">
+          <li
+            v-for="constellation in panel.constellations"
+            :key="constellation.talentId"
+            class="character-panel__constellation"
+          >
+            <div class="character-panel__passive-header">
+              <span class="character-panel__icon">
+                <img
+                  v-if="
+                    getSkillIcon(constellation.iconName ?? undefined) &&
+                    !isIconBroken(`constellation-${constellation.talentId}`)
+                  "
+                  class="character-panel__icon-image"
+                  :src="getSkillIcon(constellation.iconName ?? undefined)"
+                  alt=""
+                  loading="lazy"
+                  @error="markIconBroken(`constellation-${constellation.talentId}`)"
+                />
+                <span v-else class="character-panel__icon-placeholder">命</span>
+              </span>
+              <span class="character-panel__talent-name">
+                {{ constellation.name ?? '未知命座' }}
+              </span>
+            </div>
+            <p
+              class="character-panel__desc"
+              v-html="richText(constellation.desc, '未提供描述')"
+            ></p>
+            <p
+              v-if="constellation.descExtra"
+              class="character-panel__desc"
+              v-html="richText(constellation.descExtra, '')"
+            ></p>
+          </li>
+        </ul>
       </section>
 
       <section v-if="panel.weapon" class="character-panel__section">
@@ -114,47 +240,38 @@ watch(avatarId, () => void load())
         <div class="character-panel__weapon">
           <span class="character-panel__weapon-media">
             <img
-              v-if="weaponIconUrl && !weaponIconBroken"
+              v-if="getPanelWeaponIcon(panel.weapon.iconName) && !isIconBroken('weapon')"
               class="character-panel__weapon-image"
-              :src="weaponIconUrl"
+              :src="getPanelWeaponIcon(panel.weapon.iconName)"
               alt=""
-              @error="weaponIconBroken = true"
+              @error="markIconBroken('weapon')"
             />
             <span v-else class="character-panel__placeholder">
-              {{ panel.weapon.name?.slice(0, 1) ?? '?' }}
+              {{ panel.weapon.name?.slice(0, 1) ?? '武' }}
             </span>
           </span>
 
           <div class="character-panel__weapon-body">
-            <p class="character-panel__weapon-name">{{ panel.weapon.name ?? '未知武器' }}</p>
+            <p class="character-panel__weapon-name">
+              {{ panel.weapon.name ?? '未知武器' }}
+            </p>
             <p class="character-panel__weapon-meta">
-              精炼 {{ panel.weapon.refinement ?? '—' }} · 等级 {{ panel.weapon.level ?? '—' }} ·
-              稀有度 {{ panel.weapon.rarity ?? '—' }}
+              <template v-if="weaponStars">{{ weaponStars }} · </template>
+              {{ panel.weapon.level }}级 · 精炼{{ panel.weapon.refinement ?? '未提供' }}
             </p>
-            <p class="character-panel__weapon-stat">
-              {{ panel.weapon.mainStat?.label ?? '主属性' }}：{{
-                formatStatValue(panel.weapon.mainStat)
-              }}
-            </p>
-            <p class="character-panel__weapon-stat">
-              {{ panel.weapon.subStat?.label ?? '副属性' }}：{{
-                formatStatValue(panel.weapon.subStat)
-              }}
-            </p>
-            <p v-if="panel.weapon.passive" class="character-panel__weapon-passive">
-              {{ panel.weapon.passive }}
-            </p>
+            <StatList :items="weaponStatItems" />
           </div>
         </div>
       </section>
+      <p v-else class="character-panel__state">该角色没有武器数据。</p>
 
-      <section v-if="panel.artifacts?.length" class="character-panel__section">
+      <section class="character-panel__section">
         <h3 class="character-panel__section-title">圣遗物</h3>
-
-        <div class="character-panel__artifacts">
+        <p v-if="!panel.artifacts.length" class="character-panel__empty">暂无圣遗物数据</p>
+        <div v-else class="character-panel__artifacts">
           <ArtifactCard
             v-for="(artifact, index) in panel.artifacts"
-            :key="`${artifact.slot}-${index}`"
+            :key="`${artifact.setId}-${artifact.equipType}-${index}`"
             :artifact="artifact"
           />
         </div>
@@ -271,26 +388,6 @@ watch(avatarId, () => void load())
   font-size: $font-size-sm;
 }
 
-.character-panel__talents {
-  display: flex;
-  flex-wrap: wrap;
-  gap: $space-2;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.character-panel__talent {
-  display: flex;
-  gap: $space-2;
-  padding: $space-1 $space-3;
-  color: $color-text-secondary;
-  font-size: $font-size-xs;
-  background-color: $color-bg-base;
-  border: 1px solid $color-border;
-  border-radius: $radius-full;
-}
-
 .character-panel__section {
   display: flex;
   flex-direction: column;
@@ -304,6 +401,95 @@ watch(avatarId, () => void load())
 .character-panel__section-title {
   color: $color-text-primary;
   font-size: $font-size-base;
+}
+
+.character-panel__empty {
+  color: $color-text-muted;
+  font-size: $font-size-sm;
+}
+
+.character-panel__talents,
+.character-panel__passives,
+.character-panel__constellations {
+  display: flex;
+  flex-direction: column;
+  gap: $space-3;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.character-panel__talent {
+  display: flex;
+  align-items: center;
+  gap: $space-2;
+}
+
+.character-panel__passive,
+.character-panel__constellation {
+  display: flex;
+  flex-direction: column;
+  gap: $space-2;
+  padding-bottom: $space-3;
+  border-bottom: 1px solid $color-border;
+
+  &:last-child {
+    padding-bottom: 0;
+    border-bottom: none;
+  }
+}
+
+.character-panel__passive-header {
+  display: flex;
+  align-items: center;
+  gap: $space-2;
+}
+
+.character-panel__icon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  background-color: $color-bg-base;
+  border: 1px solid $color-border;
+  border-radius: $radius-full;
+}
+
+.character-panel__icon-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.character-panel__icon-placeholder {
+  color: $color-text-muted;
+  font-size: $font-size-xs;
+}
+
+.character-panel__talent-name {
+  color: $color-text-primary;
+  font-size: $font-size-sm;
+}
+
+.character-panel__talent-level {
+  margin-left: auto;
+  color: $color-text-secondary;
+  font-size: $font-size-xs;
+}
+
+.character-panel__desc {
+  margin: 0;
+  color: $color-text-secondary;
+  font-size: $font-size-xs;
+  line-height: var(--line-height-base);
+  overflow-wrap: anywhere;
+}
+
+.character-panel :deep(.skill-text__link) {
+  color: $color-accent;
 }
 
 .character-panel__weapon {
@@ -332,8 +518,9 @@ watch(avatarId, () => void load())
 
 .character-panel__weapon-body {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: $space-1;
+  gap: $space-2;
   min-width: 0;
 }
 
@@ -342,17 +529,9 @@ watch(avatarId, () => void load())
   font-size: $font-size-sm;
 }
 
-.character-panel__weapon-meta,
-.character-panel__weapon-stat {
+.character-panel__weapon-meta {
   color: $color-text-muted;
   font-size: $font-size-xs;
-}
-
-.character-panel__weapon-passive {
-  margin-top: $space-1;
-  color: $color-text-secondary;
-  font-size: $font-size-xs;
-  line-height: var(--line-height-base);
 }
 
 .character-panel__artifacts {
