@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import type { CharacterBrief } from '../types'
@@ -8,11 +8,20 @@ import { getCharacterIcon } from '../utils/accountImage'
 const props = defineProps<{
   character: CharacterBrief
   to: string
+  description?: string
 }>()
 
 const broken = ref(false)
-const iconUrl = computed(() => getCharacterIcon(props.character.icon))
+const iconUrl = computed(() => getCharacterIcon(props.character.iconName))
+const nameText = computed(() => props.character.name ?? '未知角色')
 const placeholder = computed(() => props.character.name?.slice(0, 1) ?? '?')
+
+watch(
+  () => props.character.iconName,
+  () => {
+    broken.value = false
+  },
+)
 </script>
 
 <template>
@@ -29,8 +38,9 @@ const placeholder = computed(() => props.character.name?.slice(0, 1) ?? '?')
       <span v-else class="character-card__placeholder">{{ placeholder }}</span>
     </span>
 
-    <span class="character-card__name">{{ character.name ?? '未知角色' }}</span>
+    <span class="character-card__name">{{ nameText }}</span>
     <span class="character-card__level">等级 {{ character.level ?? '—' }}</span>
+    <span v-if="description" class="character-card__description">{{ description }}</span>
   </RouterLink>
 </template>
 
@@ -95,5 +105,24 @@ const placeholder = computed(() => props.character.name?.slice(0, 1) ?? '?')
   padding: $space-1 $space-3 $space-2;
   color: $color-text-muted;
   font-size: $font-size-xs;
+}
+
+.character-card__description {
+  padding: 0 $space-3 $space-2;
+  color: $color-accent;
+  font-size: $font-size-xs;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .character-card {
+    transition: none;
+  }
+
+  .character-card:hover {
+    transform: none;
+  }
 }
 </style>

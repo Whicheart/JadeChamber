@@ -1,28 +1,17 @@
 <script setup lang="ts">
-import type { CharacterStat } from '../types'
-import { formatStatBreakdown, formatStatValue } from '../utils/accountFormat'
-
 defineProps<{
-  stats: CharacterStat[]
+  items: { label: string; value: string }[]
 }>()
 </script>
 
 <template>
-  <dl class="stat-list">
-    <div
-      v-for="(stat, index) in stats"
-      :key="stat.key ?? `${stat.label}-${index}`"
-      class="stat-list__item"
-    >
-      <dt class="stat-list__label">{{ stat.label ?? '未知属性' }}</dt>
-      <dd class="stat-list__values">
-        <span class="stat-list__total">{{ formatStatValue(stat) }}</span>
-        <span v-if="formatStatBreakdown(stat)" class="stat-list__breakdown">
-          {{ formatStatBreakdown(stat) }}
-        </span>
-      </dd>
+  <dl v-if="items.length" class="stat-list">
+    <div v-for="(item, index) in items" :key="`${item.label}-${index}`" class="stat-list__item">
+      <dt class="stat-list__label">{{ item.label }}</dt>
+      <dd class="stat-list__value">{{ item.value }}</dd>
     </div>
   </dl>
+  <p v-else class="stat-list__empty">暂无属性</p>
 </template>
 
 <style lang="scss" scoped>
@@ -50,22 +39,17 @@ defineProps<{
 .stat-list__label {
   color: $color-text-muted;
   font-size: $font-size-sm;
+  overflow-wrap: anywhere;
 }
 
-.stat-list__values {
-  display: flex;
-  flex-direction: column;
-  gap: $space-1;
+.stat-list__value {
   margin: 0;
-}
-
-.stat-list__total {
   color: $color-text-primary;
   font-size: $font-size-sm;
 }
 
-.stat-list__breakdown {
+.stat-list__empty {
   color: $color-text-muted;
-  font-size: $font-size-xs;
+  font-size: $font-size-sm;
 }
 </style>

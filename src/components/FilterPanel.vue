@@ -24,7 +24,9 @@ function toggle(key: string, value: string) {
   emit('update:modelValue', { ...props.modelValue, [key]: next })
 }
 
-function optionBackground(active: boolean): Record<string, string> {
+function optionBackground(button: FilterButtonConfig, active: boolean): Record<string, string> {
+  if (!optionIcon(button, active)) return {}
+
   const background = active
     ? (filterButtonBackground.active ?? filterButtonBackground.default)
     : filterButtonBackground.default
@@ -48,8 +50,11 @@ function optionIcon(button: FilterButtonConfig, active: boolean): string | undef
             :key="button.value"
             type="button"
             class="filter-option"
-            :class="{ 'filter-option--active': isActive(group.key, button.value) }"
-            :style="optionBackground(isActive(group.key, button.value))"
+            :class="{
+              'filter-option--active': isActive(group.key, button.value),
+              'filter-option--text': !optionIcon(button, isActive(group.key, button.value)),
+            }"
+            :style="optionBackground(button, isActive(group.key, button.value))"
             @click="toggle(group.key, button.value)"
           >
             <img
@@ -58,6 +63,7 @@ function optionIcon(button: FilterButtonConfig, active: boolean): string | undef
               :src="optionIcon(button, isActive(group.key, button.value))"
               alt=""
             />
+            <span v-else class="filter-option__label">{{ button.label }}</span>
           </button>
         </div>
       </div>
@@ -126,6 +132,41 @@ function optionIcon(button: FilterButtonConfig, active: boolean): string | undef
 
   &:active {
     transform: scale(0.96);
+  }
+
+  &:focus-visible {
+    outline: 2px solid $color-accent;
+    outline-offset: 2px;
+  }
+}
+
+.filter-option--text {
+  width: auto;
+  height: 32px;
+  min-width: 44px;
+  padding: 0 $space-3;
+  color: $color-text-secondary;
+  font: inherit;
+  font-size: $font-size-xs;
+  background-color: $color-bg-base;
+  border: 1px solid $color-border;
+  border-radius: $radius-full;
+
+  &:hover {
+    color: $color-text-primary;
+    filter: none;
+    border-color: $color-accent;
+    transform: none;
+  }
+
+  &:active {
+    transform: none;
+  }
+
+  &.filter-option--active {
+    color: $color-accent;
+    background-color: $color-accent-soft;
+    border-color: $color-accent;
   }
 }
 

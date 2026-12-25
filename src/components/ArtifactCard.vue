@@ -1,23 +1,47 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
-import type { ArtifactCardItem } from '../types'
+import type { BackpackArtifactItem, PanelArtifact } from '../types'
 import { getArtifactIcon } from '../utils/accountImage'
-import { formatStatValue } from '../utils/accountFormat'
+import { formatEquipType, formatPanelStat } from '../utils/accountFormat'
 
 const props = withDefaults(
   defineProps<{
-    artifact: ArtifactCardItem
-    showCharacter?: boolean
+    artifact: PanelArtifact | BackpackArtifactItem
+    canDelete?: boolean
+    deleting?: boolean
+    confirming?: boolean
   }>(),
   {
-    showCharacter: false,
+    canDelete: false,
+    deleting: false,
+    confirming: false,
   },
 )
 
+const emit = defineEmits<{
+  delete: []
+}>()
+
 const broken = ref(false)
-const iconUrl = computed(() => getArtifactIcon(props.artifact.icon))
-const stars = computed(() => '★'.repeat(Math.min(Math.max(props.artifact.rarity ?? 0, 0), 5)))
+const iconUrl = computed(() => getArtifactIcon(props.artifact.iconName))
+const stars = computed(() => {
+  const count = Math.min(Math.max(Math.trunc(props.artifact.rankLevel), 0), 5)
+  return count > 0 ? '★'.repeat(count) : '—'
+})
+
+watch(
+  () => props.artifact.iconName,
+  () => {
+    broken.value = false
+  },
+)
+
+function deleteButtonText(): string {
+  if (props.deleting) return '删除中…'
+  if (props.confirming) return '确认删除'
+  return '删除'
+}
 </script>
 
 <template>
@@ -33,36 +57,43 @@ const stars = computed(() => '★'.repeat(Math.min(Math.max(props.artifact.rarit
           @error="broken = true"
         />
         <span v-else class="artifact-card__placeholder">{{
-          artifact.setName?.slice(0, 1) ?? '?'
+          artifact.pieceName?.slice(0, 1) ?? artifact.setName?.slice(0, 1) ?? '?'
         }}</span>
       </span>
 
       <span class="artifact-card__heading">
+        <span class="artifact-card__name">{{ artifact.pieceName ?? '未知圣遗物' }}</span>
         <span class="artifact-card__set">{{ artifact.setName ?? '未知套装' }}</span>
         <span class="artifact-card__meta">
-          {{ artifact.slot ?? '未知部位' }} · {{ stars }} +{{ artifact.level ?? '—' }}
+          {{ formatEquipType(artifact.equipType) }} · {{ stars }} · +{{ artifact.level }}
         </span>
       </span>
     </header>
 
     <dl class="artifact-card__stats">
       <div class="artifact-card__main">
-        <dt>{{ artifact.mainStat?.label ?? '主词条' }}</dt>
-        <dd>{{ formatStatValue(artifact.mainStat) }}</dd>
+        <dt>{{ artifact.mainStat.name || '主词条' }}</dt>
+        <dd>{{ formatPanelStat(artifact.mainStat) }}</dd>
       </div>
       <div
         v-for="(stat, index) in artifact.substats ?? []"
-        :key="stat.key ?? `${stat.label}-${index}`"
+        :key="`${stat.propType}-${index}`"
         class="artifact-card__sub"
       >
-        <dt>{{ stat.label ?? '副词条' }}</dt>
-        <dd>{{ formatStatValue(stat) }}</dd>
+        <dt>{{ stat.name || '未知属性' }}</dt>
+        <dd>{{ formatPanelStat(stat) }}</dd>
       </div>
     </dl>
 
-    <p v-if="showCharacter && artifact.characterName" class="artifact-card__character">
-      装备角色：{{ artifact.characterName }}
-    </p>
+    <button
+      v-if="canDelete"
+      type="button"
+      class="artifact-card__delete"
+      :disabled="deleting"
+      @click="emit('delete')"
+    >
+      {{ deleteButtonText() }}
+    </button>
   </article>
 </template>
 
@@ -116,7 +147,7 @@ const stars = computed(() => '★'.repeat(Math.min(Math.max(props.artifact.rarit
   min-width: 0;
 }
 
-.artifact-card__set {
+.artifact-card__name {
   overflow: hidden;
   color: $color-text-primary;
   font-size: $font-size-sm;
@@ -124,9 +155,13 @@ const stars = computed(() => '★'.repeat(Math.min(Math.max(props.artifact.rarit
   white-space: nowrap;
 }
 
+.artifact-card__set,
 .artifact-card__meta {
+  overflow: hidden;
   color: $color-text-muted;
   font-size: $font-size-xs;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .artifact-card__stats {
@@ -163,8 +198,29 @@ const stars = computed(() => '★'.repeat(Math.min(Math.max(props.artifact.rarit
   }
 }
 
-.artifact-card__character {
-  color: $color-text-secondary;
+.artifact-card__delete {
+  align-self: flex-end;
+  padding: $space-1 $space-3;
+  color: $color-danger;
+  font: inherit;
   font-size: $font-size-xs;
+  background-color: transparent;
+  border: 1px solid rgba(217, 106, 106, 0.4);
+  border-radius: $radius-full;
+  cursor: pointer;
+
+  &:hover {
+    border-color: $color-danger;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $color-accent;
+    outline-offset: 2px;
+  }
 }
 </style>
